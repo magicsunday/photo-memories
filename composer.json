@@ -26,7 +26,7 @@
         "process-timeout": 0
     },
     "require": {
-        "php": "8.5.*",
+        "php": "8.6.*",
         "ext-dom": "*",
         "ext-exif": "*",
         "ext-fileinfo": "*",
