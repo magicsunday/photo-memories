@@ -87,6 +87,7 @@ final class StaypointStageTest extends TestCase
         self::assertSame(3, $summary['dominantStaypoints'][0]['memberCount']);
         self::assertSame($summary['dominantStaypoints'][0]['key'], $summary['primaryStaypointKey']);
 
+        self::assertIsArray($summary);
         self::assertArrayHasKey('staypointCount', $summary);
         self::assertSame(count($summary['staypoints']), $summary['staypointCount']);
 
