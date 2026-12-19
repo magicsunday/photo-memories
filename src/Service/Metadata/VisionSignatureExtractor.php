@@ -561,10 +561,6 @@ final readonly class VisionSignatureExtractor implements SingleMetadataExtractor
 
         $ratio = $highEnergy / $totalEnergy;
 
-        if ($ratio < 0.0) {
-            return 0.0;
-        }
-
         if ($ratio > 1.0) {
             return 1.0;
         }

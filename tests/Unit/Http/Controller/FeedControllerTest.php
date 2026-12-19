@@ -621,23 +621,25 @@ final class FeedControllerTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
         $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
+        self::assertIsArray($payload);
         self::assertArrayHasKey('components', $payload);
         $components = $payload['components'];
+        self::assertIsArray($components);
 
-        self::assertArrayHasKey('fuerDich', $components);
+        self::assertTrue(array_key_exists('fuerDich', $components));
         self::assertCount(2, $components['fuerDich']['items']);
         self::assertSame($spaAnimations['feed'], $components['fuerDich']['animationen']);
 
-        self::assertArrayHasKey('timeline', $components);
+        self::assertTrue(array_key_exists('timeline', $components));
         self::assertNotEmpty($components['timeline']['gruppen']);
         self::assertSame($spaGestures['timeline'], $components['timeline']['gesten']);
 
-        self::assertArrayHasKey('storyViewer', $components);
+        self::assertTrue(array_key_exists('storyViewer', $components));
         self::assertNotEmpty($components['storyViewer']['stories']);
         self::assertSame(3500, $components['storyViewer']['animationen']['bildMs']);
         self::assertSame(180, $components['storyViewer']['animationen']['overlay_ms']);
 
-        self::assertArrayHasKey('offline', $components);
+        self::assertTrue(array_key_exists('offline', $components));
         self::assertSame('/app/sw.js', $components['offline']['serviceWorker']['pfad']);
         self::assertSame($spaOffline['precache'], $components['offline']['serviceWorker']['precache']);
         self::assertSame($spaGestures, $components['offline']['gesten']);
