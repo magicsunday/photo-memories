@@ -11,13 +11,13 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Clusterer\Support;
 
-use MagicSunday\Memories\Clusterer\Support\ClusterPeopleAggregator;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Clusterer\ClusterPeopleAggregator;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
- * @covers \MagicSunday\Memories\Clusterer\Support\ClusterPeopleAggregator
+ * @covers \MagicSunday\Memories\Model\Clusterer\ClusterPeopleAggregator
  */
 #[CoversClass(ClusterPeopleAggregator::class)]
 final class ClusterPeopleAggregatorTest extends TestCase

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Indexing\Stage;
 
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Indexing\IndexLogHelper;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Service\Metadata\CalendarFeatureEnricher;
 use MagicSunday\Memories\Service\Metadata\MetadataQaInspector;
@@ -19,7 +20,6 @@ use MagicSunday\Memories\Service\Metadata\MetadataQaReportCollector;
 use MagicSunday\Memories\Service\Metadata\SingleMetadataExtractorInterface;
 use MagicSunday\Memories\Service\Metadata\TimeNormalizer;
 use MagicSunday\Memories\Support\IndexLogEntry;
-use MagicSunday\Memories\Support\IndexLogHelper;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**

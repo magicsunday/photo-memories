@@ -14,26 +14,23 @@ namespace MagicSunday\Memories\Test\Unit\Service\Feed;
 use DateTimeImmutable;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface;
-use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
-use MagicSunday\Memories\Contract\RecentClusterLookupInterface;
 use MagicSunday\Memories\Entity\Cluster;
+use MagicSunday\Memories\Enum\Feed\FeedExportStage;
 use MagicSunday\Memories\Feed\MemoryFeedItem;
+use MagicSunday\Memories\Model\Clusterer\ClusterEntityToDraftMapper;
+use MagicSunday\Memories\Model\Feed\FeedExportRequest;
+use MagicSunday\Memories\Repository\ClusterRepository;
+use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Feed\FeedBuilderInterface;
-use MagicSunday\Memories\Service\Feed\FeedExportRequest;
-use MagicSunday\Memories\Service\Feed\FeedExportStage;
 use MagicSunday\Memories\Service\Feed\FeedPersonalizationProfile;
 use MagicSunday\Memories\Service\Feed\FeedVisibilityFilter;
 use MagicSunday\Memories\Service\Feed\HtmlFeedExportService;
 use MagicSunday\Memories\Service\Feed\HtmlFeedRenderer;
 use MagicSunday\Memories\Service\Feed\ThumbnailPathResolver;
-use MagicSunday\Memories\Support\ClusterEntityToDraftMapper;
+use MagicSunday\Memories\Test\Support\ManagesTestDirectories;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use RuntimeException;
-use SplFileInfo;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 use function basename;
@@ -41,36 +38,16 @@ use function file_exists;
 use function file_get_contents;
 use function file_put_contents;
 use function is_dir;
-use function mkdir;
-use function rmdir;
-use function sprintf;
-use function sys_get_temp_dir;
-use function uniqid;
-use function unlink;
 
 #[CoversClass(HtmlFeedExportService::class)]
 final class HtmlFeedExportServiceTest extends TestCase
 {
-    /**
-     * @var list<string>
-     */
-    private array $tempDirs = [];
-
-    protected function tearDown(): void
-    {
-        foreach ($this->tempDirs as $dir) {
-            $this->removeDirectory($dir);
-        }
-
-        $this->tempDirs = [];
-
-        parent::tearDown();
-    }
+    use ManagesTestDirectories;
 
     #[Test]
     public function exportReturnsEarlyWhenNoClustersWereFound(): void
     {
-        $baseDir = $this->createTempDir();
+        $baseDir = $this->createTempDir('memories-feed');
 
         $request = new FeedExportRequest(
             limitClusters: 10,
@@ -83,7 +60,7 @@ final class HtmlFeedExportServiceTest extends TestCase
             stage: FeedExportStage::Curated,
         );
 
-        $clusterRepository = $this->createMock(RecentClusterLookupInterface::class);
+        $clusterRepository = $this->createMock(ClusterRepository::class);
         $clusterRepository->expects(self::once())
             ->method('findLatest')
             ->with(10)
@@ -97,7 +74,7 @@ final class HtmlFeedExportServiceTest extends TestCase
         $feedBuilder = $this->createMock(FeedBuilderInterface::class);
         $feedBuilder->expects(self::never())->method('build');
 
-        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
+        $mediaRepository = $this->createMock(MediaRepository::class);
         $mediaRepository->expects(self::never())->method('findByIds');
 
         $renderer          = new HtmlFeedRenderer();
@@ -146,7 +123,7 @@ final class HtmlFeedExportServiceTest extends TestCase
     #[Test]
     public function exportCopiesThumbnailsAndCreatesHtml(): void
     {
-        $baseDir     = $this->createTempDir();
+        $baseDir     = $this->createTempDir('memories-feed');
         $thumbSource = $baseDir . '/source-thumb.jpg';
         file_put_contents($thumbSource, 'thumbnail');
 
@@ -185,7 +162,7 @@ final class HtmlFeedExportServiceTest extends TestCase
             ]
         );
 
-        $clusterRepository = $this->createMock(RecentClusterLookupInterface::class);
+        $clusterRepository = $this->createMock(ClusterRepository::class);
         $clusterRepository->expects(self::exactly(2))
             ->method('findLatest')
             ->with(5)
@@ -228,7 +205,7 @@ final class HtmlFeedExportServiceTest extends TestCase
         $mediaTwo = $this->makeMedia(2, $baseDir . '/media-2.jpg');
         $mediaTwo->setThumbnails(null);
 
-        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
+        $mediaRepository = $this->createMock(MediaRepository::class);
         $mediaRepository->expects(self::atLeastOnce())
             ->method('findByIds')
             ->with([1, 2], false)
@@ -313,42 +290,5 @@ final class HtmlFeedExportServiceTest extends TestCase
         $indexHtmlRaw = file_get_contents($resultRaw->getIndexFilePath());
         self::assertIsString($indexHtmlRaw);
         self::assertStringContainsString('stage-nav__item is-active"><a href="#stage-raw"', $indexHtmlRaw);
-    }
-
-    private function createTempDir(): string
-    {
-        $dir = sprintf('%s/memories-feed-%s', sys_get_temp_dir(), uniqid('', true));
-
-        if (!is_dir($dir) && !mkdir($dir) && !is_dir($dir)) {
-            throw new RuntimeException('Unable to create temporary directory: ' . $dir);
-        }
-
-        $this->tempDirs[] = $dir;
-
-        return $dir;
-    }
-
-    private function removeDirectory(string $dir): void
-    {
-        if (!is_dir($dir)) {
-            return;
-        }
-
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
-
-        foreach ($iterator as $fileInfo) {
-            if ($fileInfo instanceof SplFileInfo && $fileInfo->isDir()) {
-                rmdir($fileInfo->getPathname());
-
-                continue;
-            }
-
-            unlink($fileInfo->getPathname());
-        }
-
-        rmdir($dir);
     }
 }

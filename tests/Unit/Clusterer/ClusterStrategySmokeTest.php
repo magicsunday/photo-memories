@@ -12,8 +12,6 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Test\Unit\Clusterer;
 
 use MagicSunday\Memories\Clusterer\AnniversaryClusterStrategy;
-use MagicSunday\Memories\Clusterer\AtHomeWeekdayClusterStrategy;
-use MagicSunday\Memories\Clusterer\AtHomeWeekendClusterStrategy;
 use MagicSunday\Memories\Clusterer\BurstClusterStrategy;
 use MagicSunday\Memories\Clusterer\ClusterStrategyInterface;
 use MagicSunday\Memories\Clusterer\Context;
@@ -45,7 +43,10 @@ use MagicSunday\Memories\Clusterer\SeasonClusterStrategy;
 use MagicSunday\Memories\Clusterer\SeasonOverYearsClusterStrategy;
 use MagicSunday\Memories\Clusterer\Selection\SelectionProfileProvider;
 use MagicSunday\Memories\Clusterer\Selection\VacationSelectionOptions;
+use MagicSunday\Memories\Clusterer\Service\AtHomeClusterStrategy;
 use MagicSunday\Memories\Clusterer\Service\BaseLocationResolver;
+use MagicSunday\Memories\Clusterer\Service\GeoDbscanHelper;
+use MagicSunday\Memories\Clusterer\Service\LocalTimeHelper;
 use MagicSunday\Memories\Clusterer\Service\PoiClassifier;
 use MagicSunday\Memories\Clusterer\Service\RunDetector;
 use MagicSunday\Memories\Clusterer\Service\StaypointDetector;
@@ -53,8 +54,6 @@ use MagicSunday\Memories\Clusterer\Service\TimezoneResolver;
 use MagicSunday\Memories\Clusterer\Service\TransportDayExtender;
 use MagicSunday\Memories\Clusterer\Service\VacationScoreCalculator;
 use MagicSunday\Memories\Clusterer\SignificantPlaceClusterStrategy;
-use MagicSunday\Memories\Clusterer\Support\GeoDbscanHelper;
-use MagicSunday\Memories\Clusterer\Support\LocalTimeHelper;
 use MagicSunday\Memories\Clusterer\ThisMonthOverYearsClusterStrategy;
 use MagicSunday\Memories\Clusterer\TimeSimilarityStrategy;
 use MagicSunday\Memories\Clusterer\TransitTravelDayClusterStrategy;
@@ -108,22 +107,23 @@ final class ClusterStrategySmokeTest extends TestCase
                 self::locationHelper()
             ),
         ];
-        yield 'AtHomeWeekdayClusterStrategy' => [
-            AtHomeWeekdayClusterStrategy::class,
-            'at_home_weekday',
-            static fn (): ClusterStrategyInterface => new AtHomeWeekdayClusterStrategy(
-                localTimeHelper: self::localTimeHelper(),
-                locationHelper: self::locationHelper()
-            ),
-        ];
-        yield 'AtHomeWeekendClusterStrategy' => [
-            AtHomeWeekendClusterStrategy::class,
-            'at_home_weekend',
-            static fn (): ClusterStrategyInterface => new AtHomeWeekendClusterStrategy(
-                localTimeHelper: self::localTimeHelper(),
-                locationHelper: self::locationHelper()
-            ),
-        ];
+
+        foreach ([
+            ['at_home_weekday', [1, 2, 3, 4, 5], 8],
+            ['at_home_weekend', [6, 7], 6],
+        ] as [$algorithm, $weekdays, $minimum]) {
+            yield $algorithm => [
+                AtHomeClusterStrategy::class,
+                $algorithm,
+                static fn (): ClusterStrategyInterface => new AtHomeClusterStrategy(
+                    $algorithm,
+                    $weekdays,
+                    self::localTimeHelper(),
+                    self::locationHelper(),
+                    $minimum,
+                ),
+            ];
+        }
         yield 'BurstClusterStrategy' => [
             BurstClusterStrategy::class,
             'burst',

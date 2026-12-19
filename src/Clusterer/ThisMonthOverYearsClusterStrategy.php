@@ -17,13 +17,12 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterLocationMetadataTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
+use MagicSunday\Memories\Clusterer\Service\ContextualClusterBridgeTrait;
+use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
+use MagicSunday\Memories\Clusterer\Service\ProgressAwareClusterTrait;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Service\Clusterer\CalendarClusterDraftTrait;
 use MagicSunday\Memories\Utility\LocationHelper;
 
 use function array_keys;
@@ -38,8 +37,7 @@ final readonly class ThisMonthOverYearsClusterStrategy implements ClusterStrateg
 {
     use ContextualClusterBridgeTrait;
     use MediaFilterTrait;
-    use ClusterBuildHelperTrait;
-    use ClusterLocationMetadataTrait;
+    use CalendarClusterDraftTrait;
     use ProgressAwareClusterTrait;
 
     private LocationHelper $locationHelper;
@@ -129,33 +127,7 @@ final readonly class ThisMonthOverYearsClusterStrategy implements ClusterStrateg
             'time_range' => $time,
         ];
 
-        $tags = $this->collectDominantTags($picked);
-
-        if ($tags !== []) {
-            $params = [...$params, ...$tags];
-        }
-
-        $params = $this->appendLocationMetadata($picked, $params);
-
-        $qualityParams = $this->qualityAggregator->buildParams($picked);
-
-        foreach ($qualityParams as $qualityKey => $qualityValue) {
-            if ($qualityValue !== null) {
-                $params[$qualityKey] = $qualityValue;
-            }
-        }
-
-        $peopleParams = $this->buildPeopleParams($picked);
-        $params       = [...$params, ...$peopleParams];
-
-        return [
-            new ClusterDraft(
-                algorithm: $this->name(),
-                params: $params,
-                centroid: ['lat' => $centroid['lat'], 'lon' => $centroid['lon']],
-                members: $this->toMemberIds($picked)
-            ),
-        ];
+        return [$this->buildCalendarDraft($picked, $params, $centroid, $this->qualityAggregator)];
     }
 
     /**

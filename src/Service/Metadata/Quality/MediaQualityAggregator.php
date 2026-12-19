@@ -13,8 +13,8 @@ namespace MagicSunday\Memories\Service\Metadata\Quality;
 
 use DateTimeInterface;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Indexing\IndexLogHelper;
 use MagicSunday\Memories\Support\IndexLogEntry;
-use MagicSunday\Memories\Support\IndexLogHelper;
 
 use function abs;
 use function log;

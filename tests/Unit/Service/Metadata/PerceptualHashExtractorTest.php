@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Service\Metadata;
 
+use MagicSunday\Memories\Adapter\Metadata\FfmpegVideoPosterFrameExtractor;
+use MagicSunday\Memories\Adapter\Metadata\PreferredImageAdapterFactory;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Metadata\PerceptualHashExtractor;
 use MagicSunday\Memories\Test\Support\GdColorAllocationTrait;
@@ -71,7 +73,7 @@ final class PerceptualHashExtractorTest extends TestCase
                 },
             );
 
-            $extractor = new PerceptualHashExtractor(32, 16, 16);
+            $extractor = new PerceptualHashExtractor(new PreferredImageAdapterFactory(), new FfmpegVideoPosterFrameExtractor(), 32, 16, 16);
             $extractor->extract($imagePath, $media);
 
             $phash = $media->getPhash();
@@ -126,7 +128,7 @@ final class PerceptualHashExtractorTest extends TestCase
                 },
             );
 
-            $extractor = new PerceptualHashExtractor(32, 16, 16, $ffmpeg, $ffprobe, 1.5);
+            $extractor = new PerceptualHashExtractor(new PreferredImageAdapterFactory(), new FfmpegVideoPosterFrameExtractor($ffmpeg, $ffprobe, 1.5), 32, 16, 16);
             $extractor->extract($videoPath, $media);
 
             $phash = $media->getPhash();
@@ -150,7 +152,7 @@ final class PerceptualHashExtractorTest extends TestCase
     public function producesIdenticalHashesAfterExifRotation(): void
     {
         $imagePath = $this->createGradientImage();
-        $extractor = new PerceptualHashExtractor(32, 16, 16);
+        $extractor = new PerceptualHashExtractor(new PreferredImageAdapterFactory(), new FfmpegVideoPosterFrameExtractor(), 32, 16, 16);
 
         try {
             $media = $this->makeMedia(

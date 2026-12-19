@@ -16,7 +16,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use MagicSunday\Memories\Clusterer\Context;
 use MagicSunday\Memories\Clusterer\GoldenHourClusterStrategy;
-use MagicSunday\Memories\Clusterer\Support\LocalTimeHelper;
+use MagicSunday\Memories\Clusterer\Service\LocalTimeHelper;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Test\TestCase;
 use MagicSunday\Memories\Utility\LocationHelper;

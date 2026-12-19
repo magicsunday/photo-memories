@@ -23,6 +23,7 @@ use LogicException;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Contract\Clusterer\ClusterBuildProgressCallbackInterface;
 use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface;
+use MagicSunday\Memories\Contract\Clusterer\HybridClustererInterface;
 use MagicSunday\Memories\Contract\Clusterer\ProgressHandleInterface;
 use MagicSunday\Memories\Contract\Clusterer\ProgressReporterInterface;
 use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
@@ -30,10 +31,9 @@ use MagicSunday\Memories\Entity\Cluster;
 use MagicSunday\Memories\Entity\ClusterMember;
 use MagicSunday\Memories\Entity\Location;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Clusterer\ClusterJobOptions;
-use MagicSunday\Memories\Service\Clusterer\ClusterJobTelemetry;
+use MagicSunday\Memories\Model\Clusterer\ClusterJobOptions;
+use MagicSunday\Memories\Model\Clusterer\ClusterJobTelemetry;
 use MagicSunday\Memories\Service\Clusterer\ClusterPersistenceService;
-use MagicSunday\Memories\Service\Clusterer\Contract\HybridClustererInterface;
 use MagicSunday\Memories\Service\Clusterer\DefaultClusterJobRunner;
 use MagicSunday\Memories\Service\Clusterer\NullProgressReporter;
 use MagicSunday\Memories\Service\Clusterer\Selection\ClusterMemberSelectorInterface;
@@ -42,17 +42,18 @@ use MagicSunday\Memories\Service\Clusterer\Selection\MemberSelectionResult;
 use MagicSunday\Memories\Service\Clusterer\Selection\SelectionPolicyProvider;
 use MagicSunday\Memories\Service\Feed\CoverPickerInterface;
 use MagicSunday\Memories\Service\Metadata\MetadataFeatureVersion;
+use MagicSunday\Memories\Test\Support\ClusterJobReadQueryFixtures;
 use MagicSunday\Memories\Test\TestCase;
-use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\MockObject\Stub;
 use RuntimeException;
 use Symfony\Component\Yaml\Yaml;
 
 #[CoversClass(DefaultClusterJobRunner::class)]
 final class DefaultClusterJobRunnerTest extends TestCase
 {
+    use ClusterJobReadQueryFixtures;
+
     #[Test]
     public function itKeepsPersistedClustersWhenAbortingAfterFirstStrategy(): void
     {
@@ -66,26 +67,7 @@ final class DefaultClusterJobRunnerTest extends TestCase
         $mediaTwo->setMime('image/jpeg');
         $mediaTwo->setIsVideo(false);
 
-        $countQb    = $this->createQueryBuilderStub(['select', 'from', 'andWhere', 'setParameter', 'getQuery']);
-        $countQuery = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getSingleScalarResult'])
-            ->getMock();
-        $countQuery->expects(self::once())->method('getSingleScalarResult')->willReturn('2');
-        $countQb->method('getQuery')->willReturn($countQuery);
-
-        $listQb    = $this->createQueryBuilderStub(['select', 'from', 'orderBy', 'addOrderBy', 'andWhere', 'setParameter', 'setMaxResults', 'getQuery']);
-        $listQuery = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['toIterable'])
-            ->getMock();
-        $listQuery->expects(self::once())->method('toIterable')->willReturn([$mediaOne, $mediaTwo]);
-        $listQb->method('getQuery')->willReturn($listQuery);
-
-        $readEntityManager = $this->createMock(EntityManagerInterface::class);
-        $readEntityManager->expects(self::exactly(2))
-            ->method('createQueryBuilder')
-            ->willReturnOnConsecutiveCalls($countQb, $listQb);
+        $readEntityManager = $this->createMediaReadEntityManager([$mediaOne, $mediaTwo]);
 
         $drafts = [
             new ClusterDraft('algo-one', [], ['lat' => 1.0, 'lon' => 1.0], [1]),
@@ -192,25 +174,13 @@ final class DefaultClusterJobRunnerTest extends TestCase
         ]);
         $consolidator = new PassthroughClusterConsolidator();
 
-        $memberLookup = new EntityManagerMemberMediaLookup($entityManager);
-        $memberSelect = new IdentityClusterMemberSelector();
-        $coverPicker  = new NullCoverPicker();
-        $persistence  = new ClusterPersistenceService(
-            em: $entityManager,
-            mediaLookup: $memberLookup,
-            memberSelector: $memberSelect,
-            policyProvider: $this->createPolicyProvider(),
-            coverPicker: $coverPicker,
-            defaultBatchSize: 1,
-            maxMembers: 50,
-            fingerprintLookupBatchSize: 10,
-        );
+        $persistence = $this->createDefaultPersistence($entityManager, new EntityManagerMemberMediaLookup($entityManager), 1);
 
         $runner  = new DefaultClusterJobRunner($entityManager, $clusterer, $consolidator, $persistence);
         $options = new ClusterJobOptions(false, null, null, true);
 
         try {
-            $runner->run($options, new ThrowingProgressReporter('💾 Speichern'));
+            $runner->run($options, $this->createFailingProgressReporter('💾 Speichern'));
             self::fail('Expected simulated persistence failure to bubble up.');
         } catch (RuntimeException $exception) {
             self::assertSame('Simulated persistence failure', $exception->getMessage());
@@ -268,20 +238,7 @@ final class DefaultClusterJobRunnerTest extends TestCase
 
         $consolidator = new PassthroughClusterConsolidator();
 
-        $memberLookup = new EntityManagerMemberMediaLookup($entityManager);
-        $memberSelect = new IdentityClusterMemberSelector();
-        $coverPicker  = new NullCoverPicker();
-
-        $persistence = new ClusterPersistenceService(
-            em: $entityManager,
-            mediaLookup: $memberLookup,
-            memberSelector: $memberSelect,
-            policyProvider: $this->createPolicyProvider(),
-            coverPicker: $coverPicker,
-            defaultBatchSize: 1,
-            maxMembers: 50,
-            fingerprintLookupBatchSize: 10,
-        );
+        $persistence = $this->createDefaultPersistence($entityManager, new EntityManagerMemberMediaLookup($entityManager), 1);
 
         $runner  = new DefaultClusterJobRunner($entityManager, $clusterer, $consolidator, $persistence);
         $options = new ClusterJobOptions(false, null, null, false);
@@ -362,20 +319,7 @@ final class DefaultClusterJobRunnerTest extends TestCase
         ]);
 
         $consolidator = new PassthroughClusterConsolidator();
-        $memberLookup = new InMemoryMemberMediaLookup([$mediaA, $mediaB]);
-        $memberSelect = new IdentityClusterMemberSelector();
-        $coverPicker  = new NullCoverPicker();
-
-        $persistence = new ClusterPersistenceService(
-            em: $entityManager,
-            mediaLookup: $memberLookup,
-            memberSelector: $memberSelect,
-            policyProvider: $this->createPolicyProvider(),
-            coverPicker: $coverPicker,
-            defaultBatchSize: 10,
-            maxMembers: 50,
-            fingerprintLookupBatchSize: 10,
-        );
+        $persistence  = $this->createDefaultPersistence($entityManager, new InMemoryMemberMediaLookup([$mediaA, $mediaB]), 10);
 
         $runner  = new DefaultClusterJobRunner($entityManager, $clusterer, $consolidator, $persistence);
         $options = new ClusterJobOptions(true, null, null, false);
@@ -396,6 +340,48 @@ final class DefaultClusterJobRunnerTest extends TestCase
         self::assertSame(2.0, $topClusters[0]->getScore());
         self::assertSame('algo-low', $topClusters[1]->getAlgorithm());
         self::assertSame(0.5, $topClusters[1]->getScore());
+    }
+
+    private function createDefaultPersistence(
+        EntityManagerInterface $entityManager,
+        MemberMediaLookupInterface $mediaLookup,
+        int $batchSize,
+    ): ClusterPersistenceService {
+        return new ClusterPersistenceService(
+            em: $entityManager,
+            mediaLookup: $mediaLookup,
+            memberSelector: new IdentityClusterMemberSelector(),
+            policyProvider: $this->createPolicyProvider(),
+            coverPicker: new NullCoverPicker(),
+            defaultBatchSize: $batchSize,
+            maxMembers: 50,
+            fingerprintLookupBatchSize: 10,
+        );
+    }
+
+    private function createFailingProgressReporter(string $headlineToThrow): ProgressReporterInterface
+    {
+        $noop    = new NullProgressReporter();
+        $failing = self::createStub(ProgressHandleInterface::class);
+        $failing->method('createChildHandle')->willReturnCallback($noop->create(...));
+        $failing->method('advance')->willReturnCallback(static function (): void {
+            static $thrown = false;
+
+            if (!$thrown) {
+                $thrown = true;
+
+                throw new RuntimeException('Simulated persistence failure');
+            }
+        });
+
+        $reporter = self::createStub(ProgressReporterInterface::class);
+        $reporter->method('create')->willReturnCallback(
+            static fn (string $section, string $headline, int $max): ProgressHandleInterface => $headline === $headlineToThrow
+                ? $failing
+                : $noop->create($section, $headline, $max),
+        );
+
+        return $reporter;
     }
 
     private function createSqliteEntityManager(): EntityManagerInterface
@@ -461,27 +447,6 @@ final class DefaultClusterJobRunnerTest extends TestCase
         $queryBuilder->method('getQuery')->willReturn($query);
 
         return $queryBuilder;
-    }
-
-    /**
-     * @param list<non-empty-string> $methods
-     */
-    private function createQueryBuilderStub(array $methods): QueryBuilder&Stub
-    {
-        $qb = self::getStubBuilder(QueryBuilder::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods($methods)
-            ->getStub();
-
-        foreach ($methods as $method) {
-            if ($method === 'getQuery') {
-                continue;
-            }
-
-            $qb->method($method)->willReturnSelf();
-        }
-
-        return $qb;
     }
 }
 
@@ -673,77 +638,5 @@ final class NullCoverPicker implements CoverPickerInterface
     public function pickCover(array $members, array $clusterParams): ?Media
     {
         return null;
-    }
-}
-
-final readonly class ThrowingProgressReporter implements ProgressReporterInterface
-{
-    public function __construct(private string $headlineToThrow)
-    {
-    }
-
-    public function create(string $sectionTitle, string $headline, int $max): ProgressHandleInterface
-    {
-        if ($headline === $this->headlineToThrow) {
-            return new ThrowingProgressHandle();
-        }
-
-        return new NoOpProgressHandle();
-    }
-}
-
-class NoOpProgressHandle implements ProgressHandleInterface
-{
-    public function advance(int $step = 1): void
-    {
-    }
-
-    public function setPhase(?string $message): void
-    {
-    }
-
-    public function setDetail(?string $message): void
-    {
-    }
-
-    public function setRate(?string $message): void
-    {
-    }
-
-    public function setProgress(int $current): void
-    {
-    }
-
-    public function setMax(int $max): void
-    {
-    }
-
-    public function createChildHandle(string $sectionTitle, string $headline, int $max): ProgressHandleInterface
-    {
-        return new self();
-    }
-
-    public function finish(): void
-    {
-    }
-}
-
-final class ThrowingProgressHandle extends NoOpProgressHandle
-{
-    private bool $thrown = false;
-
-    public function advance(int $step = 1): void
-    {
-        if (!$this->thrown) {
-            $this->thrown = true;
-
-            throw new RuntimeException('Simulated persistence failure');
-        }
-    }
-
-    #[Override]
-    public function createChildHandle(string $sectionTitle, string $headline, int $max): ProgressHandleInterface
-    {
-        return new NoOpProgressHandle();
     }
 }

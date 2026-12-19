@@ -18,7 +18,7 @@ use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\BaseLocationResolverInterface;
 use MagicSunday\Memories\Clusterer\Contract\DaySummaryStageInterface;
 use MagicSunday\Memories\Clusterer\Contract\TimezoneResolverInterface;
-use MagicSunday\Memories\Clusterer\Support\HomeBoundaryHelper;
+use MagicSunday\Memories\Clusterer\Service\HomeBoundaryHelper;
 use MagicSunday\Memories\Utility\MediaMath;
 
 use function array_keys;

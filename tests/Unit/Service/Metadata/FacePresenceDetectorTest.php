@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Service\Metadata;
 
+use MagicSunday\Memories\Adapter\Metadata\FfmpegVideoPosterFrameExtractor;
 use MagicSunday\Memories\Contract\Metadata\FaceDetectionBackendInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Metadata\FaceDetectionResult;
@@ -40,7 +41,7 @@ final class FacePresenceDetectorTest extends TestCase
         file_put_contents($imagePath, 'jpeg');
 
         $backend  = new RecordingFaceDetectionBackend(FaceDetectionResult::fromCount(2));
-        $detector = new FacePresenceDetector($backend);
+        $detector = new FacePresenceDetector($backend, new FfmpegVideoPosterFrameExtractor(trimBinaryPaths: false));
 
         try {
             $media = $this->makeMedia(
@@ -78,7 +79,7 @@ final class FacePresenceDetectorTest extends TestCase
         file_put_contents($imagePath, 'jpeg');
 
         $backend  = new RecordingFaceDetectionBackend(FaceDetectionResult::fromCount(0));
-        $detector = new FacePresenceDetector($backend);
+        $detector = new FacePresenceDetector($backend, new FfmpegVideoPosterFrameExtractor(trimBinaryPaths: false));
 
         try {
             $media = $this->makeMedia(
@@ -115,7 +116,7 @@ final class FacePresenceDetectorTest extends TestCase
         file_put_contents($imagePath, 'jpeg');
 
         $backend  = new RecordingFaceDetectionBackend(FaceDetectionResult::fromCount(4));
-        $detector = new FacePresenceDetector($backend);
+        $detector = new FacePresenceDetector($backend, new FfmpegVideoPosterFrameExtractor(trimBinaryPaths: false));
 
         try {
             $media = $this->makeMedia(
@@ -154,7 +155,7 @@ final class FacePresenceDetectorTest extends TestCase
         file_put_contents($imagePath, 'jpeg');
 
         $backend  = new RecordingFaceDetectionBackend(FaceDetectionResult::fromCount(1));
-        $detector = new FacePresenceDetector($backend);
+        $detector = new FacePresenceDetector($backend, new FfmpegVideoPosterFrameExtractor(trimBinaryPaths: false));
 
         try {
             $media = $this->makeMedia(

@@ -11,9 +11,9 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Clusterer\DaySummaryStage;
 
-use MagicSunday\Memories\Clusterer\Contract\PersonTaggedMediaInterface;
 use MagicSunday\Memories\Clusterer\DaySummaryStage\CohortPresenceStage;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Clusterer\PersonTaggedMediaInterface;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;

@@ -14,7 +14,7 @@ namespace MagicSunday\Memories\Clusterer\Selection;
 use DateTimeImmutable;
 use DateTimeZone;
 use MagicSunday\Memories\Clusterer\DaySummaryStage\InitializationStage;
-use MagicSunday\Memories\Clusterer\Support\StaypointIndex;
+use MagicSunday\Memories\Clusterer\Service\StaypointIndex;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Metadata\Quality\MediaQualityAggregator;
 use Psr\Log\LoggerInterface;

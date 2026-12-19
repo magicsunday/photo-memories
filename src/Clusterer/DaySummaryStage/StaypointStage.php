@@ -14,7 +14,7 @@ namespace MagicSunday\Memories\Clusterer\DaySummaryStage;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\DaySummaryStageInterface;
-use MagicSunday\Memories\Clusterer\Support\StaypointIndex;
+use MagicSunday\Memories\Clusterer\Service\StaypointIndex;
 use MagicSunday\Memories\Entity\Media;
 
 use function array_slice;

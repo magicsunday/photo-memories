@@ -15,48 +15,31 @@ use DateInterval;
 use DateTimeImmutable;
 use DateTimeZone;
 use MagicSunday\Memories\Clusterer\Contract\BaseLocationResolverInterface;
+use MagicSunday\Memories\Clusterer\Contract\DaySummaryStageInterface;
 use MagicSunday\Memories\Clusterer\Contract\TimezoneResolverInterface;
 use MagicSunday\Memories\Clusterer\DaySummaryStage\AwayFlagStage;
 use MagicSunday\Memories\Clusterer\DaySummaryStage\DensityStage;
 use MagicSunday\Memories\Clusterer\DaySummaryStage\GpsMetricsStage;
 use MagicSunday\Memories\Clusterer\DaySummaryStage\InitializationStage;
 use MagicSunday\Memories\Clusterer\Service\BaseLocationResolver;
+use MagicSunday\Memories\Clusterer\Service\GeoDbscanHelper;
 use MagicSunday\Memories\Clusterer\Service\PoiClassifier;
 use MagicSunday\Memories\Clusterer\Service\StaypointDetector;
 use MagicSunday\Memories\Clusterer\Service\TimezoneResolver;
-use MagicSunday\Memories\Clusterer\Support\GeoDbscanHelper;
 use MagicSunday\Memories\Entity\Location;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 
+/** @phpstan-import-type HomeDescriptor from DaySummaryStageInterface */
 #[CoversClass(AwayFlagStage::class)]
 final class AwayFlagStageTest extends TestCase
 {
     #[Test]
     public function marksAwayDaysBasedOnBaseLocationAndDistance(): void
     {
-        $timezoneResolver = new TimezoneResolver('Europe/Berlin');
-        $initialStage     = new InitializationStage($timezoneResolver, new PoiClassifier(), 'Europe/Berlin');
-        $gpsStage         = new GpsMetricsStage(new GeoDbscanHelper(), new StaypointDetector(), 1.0, 3, 3);
-        $densityStage     = new DensityStage();
-        $awayStage        = new AwayFlagStage($timezoneResolver, new BaseLocationResolver());
-
-        $home = [
-            'lat'             => 52.5200,
-            'lon'             => 13.4050,
-            'radius_km'       => 12.0,
-            'country'         => 'de',
-            'timezone_offset' => 60,
-            'centers'         => [[
-                'lat'           => 52.5200,
-                'lon'           => 13.4050,
-                'radius_km'     => 12.0,
-                'member_count'  => 0,
-                'dwell_seconds' => 0,
-            ]],
-        ];
+        $home = $this->berlinHome();
 
         $berlin = $this->makeLocation('berlin', 'Berlin, Germany', 52.5200, 13.4050, country: 'Germany');
         $nyc    = $this->makeLocation(
@@ -106,10 +89,7 @@ final class AwayFlagStageTest extends TestCase
             );
         }
 
-        $initial = $initialStage->process($items, $home);
-        $gps     = $gpsStage->process($initial, $home);
-        $dense   = $densityStage->process($gps, $home);
-        $result  = $awayStage->process($dense, $home);
+        $result = $this->processMediaWithAwayFlags($items, $home);
 
         self::assertFalse($result['2024-06-01']['awayByDistance']);
         self::assertTrue($result['2024-06-02']['baseAway']);
@@ -118,12 +98,6 @@ final class AwayFlagStageTest extends TestCase
     #[Test]
     public function treatsSecondaryHomeCenterAsHome(): void
     {
-        $timezoneResolver = new TimezoneResolver('Europe/Berlin');
-        $initialStage     = new InitializationStage($timezoneResolver, new PoiClassifier(), 'Europe/Berlin');
-        $gpsStage         = new GpsMetricsStage(new GeoDbscanHelper(), new StaypointDetector(), 1.0, 3, 3);
-        $densityStage     = new DensityStage();
-        $awayStage        = new AwayFlagStage($timezoneResolver, new BaseLocationResolver());
-
         $home = [
             'lat'             => 52.5200,
             'lon'             => 13.4050,
@@ -164,10 +138,7 @@ final class AwayFlagStageTest extends TestCase
             );
         }
 
-        $initial = $initialStage->process($items, $home);
-        $gps     = $gpsStage->process($initial, $home);
-        $dense   = $densityStage->process($gps, $home);
-        $result  = $awayStage->process($dense, $home);
+        $result = $this->processMediaWithAwayFlags($items, $home);
 
         self::assertArrayHasKey('2024-07-10', $result);
         self::assertFalse($result['2024-07-10']['baseAway']);
@@ -179,61 +150,9 @@ final class AwayFlagStageTest extends TestCase
     {
         $timezone = new DateTimeZone('Europe/Berlin');
 
-        $timezoneResolver = new readonly class($timezone) implements TimezoneResolverInterface {
-            public function __construct(private DateTimeZone $timezone)
-            {
-            }
+        $awayStage = $this->stageWithoutResolvedBaseLocation($timezone);
 
-            public function resolveMediaTimezone(Media $media, DateTimeImmutable $takenAt, array $home): DateTimeZone
-            {
-                return $this->timezone;
-            }
-
-            public function resolveSummaryTimezone(array $summary, array $home): DateTimeZone
-            {
-                return $this->timezone;
-            }
-
-            public function determineLocalTimezoneOffset(array $offsetVotes, array $home): int
-            {
-                return (int) ($home['timezone_offset'] ?? 0);
-            }
-
-            public function determineLocalTimezoneIdentifier(array $identifierVotes, array $home, ?int $offset): string
-            {
-                return 'Europe/Berlin';
-            }
-        };
-
-        $baseLocationResolver = new class implements BaseLocationResolverInterface {
-            public function resolve(array $summary, ?array $nextSummary, array $home, DateTimeZone $timezone): ?array
-            {
-                return null;
-            }
-        };
-
-        $awayStage = new AwayFlagStage(
-            $timezoneResolver,
-            $baseLocationResolver,
-            nextDayDominantDistanceFactor: 1.5,
-            nightWindowStartHour: 22,
-            nightWindowEndHour: 6,
-        );
-
-        $home = [
-            'lat'             => 52.5200,
-            'lon'             => 13.4050,
-            'radius_km'       => 12.0,
-            'country'         => 'de',
-            'timezone_offset' => 60,
-            'centers'         => [[
-                'lat'           => 52.5200,
-                'lon'           => 13.4050,
-                'radius_km'     => 12.0,
-                'member_count'  => 0,
-                'dwell_seconds' => 0,
-            ]],
-        ];
+        $home = $this->berlinHome();
 
         $dayStayStart  = new DateTimeImmutable('2024-08-01 08:00:00', $timezone);
         $dayStayEnd    = new DateTimeImmutable('2024-08-01 21:30:00', $timezone);
@@ -292,46 +211,7 @@ final class AwayFlagStageTest extends TestCase
     {
         $timezone = new DateTimeZone('Europe/Berlin');
 
-        $timezoneResolver = new readonly class($timezone) implements TimezoneResolverInterface {
-            public function __construct(private DateTimeZone $timezone)
-            {
-            }
-
-            public function resolveMediaTimezone(Media $media, DateTimeImmutable $takenAt, array $home): DateTimeZone
-            {
-                return $this->timezone;
-            }
-
-            public function resolveSummaryTimezone(array $summary, array $home): DateTimeZone
-            {
-                return $this->timezone;
-            }
-
-            public function determineLocalTimezoneOffset(array $offsetVotes, array $home): int
-            {
-                return (int) ($home['timezone_offset'] ?? 0);
-            }
-
-            public function determineLocalTimezoneIdentifier(array $identifierVotes, array $home, ?int $offset): string
-            {
-                return 'Europe/Berlin';
-            }
-        };
-
-        $baseLocationResolver = new class implements BaseLocationResolverInterface {
-            public function resolve(array $summary, ?array $nextSummary, array $home, DateTimeZone $timezone): ?array
-            {
-                return null;
-            }
-        };
-
-        $awayStage = new AwayFlagStage(
-            $timezoneResolver,
-            $baseLocationResolver,
-            nextDayDominantDistanceFactor: 1.5,
-            nightWindowStartHour: 22,
-            nightWindowEndHour: 6,
-        );
+        $awayStage = $this->stageWithoutResolvedBaseLocation($timezone);
 
         $expiredUntil = (new DateTimeImmutable('2024-07-09 21:59:59', $timezone))->getTimestamp();
 
@@ -413,31 +293,7 @@ final class AwayFlagStageTest extends TestCase
     {
         $timezone = new DateTimeZone('Europe/Berlin');
 
-        $timezoneResolver = new readonly class($timezone) implements TimezoneResolverInterface {
-            public function __construct(private DateTimeZone $timezone)
-            {
-            }
-
-            public function resolveMediaTimezone(Media $media, DateTimeImmutable $takenAt, array $home): DateTimeZone
-            {
-                return $this->timezone;
-            }
-
-            public function resolveSummaryTimezone(array $summary, array $home): DateTimeZone
-            {
-                return $this->timezone;
-            }
-
-            public function determineLocalTimezoneOffset(array $offsetVotes, array $home): int
-            {
-                return (int) ($home['timezone_offset'] ?? 0);
-            }
-
-            public function determineLocalTimezoneIdentifier(array $identifierVotes, array $home, ?int $offset): string
-            {
-                return 'Europe/Berlin';
-            }
-        };
+        $timezoneResolver = $this->fixedTimezoneResolver($timezone);
 
         $baseResolver = new class implements BaseLocationResolverInterface {
             public function resolve(array $summary, ?array $nextSummary, array $home, DateTimeZone $timezone): array
@@ -504,5 +360,92 @@ final class AwayFlagStageTest extends TestCase
 
         self::assertTrue($result['2024-08-15']['baseAway']);
         self::assertTrue($result['2024-08-15']['isAwayCandidate']);
+    }
+
+    /**
+     * @param list<Media>    $items
+     * @param HomeDescriptor $home
+     *
+     * @return array<string, mixed>
+     */
+    private function processMediaWithAwayFlags(array $items, array $home): array
+    {
+        $timezoneResolver = new TimezoneResolver('Europe/Berlin');
+        $initialStage     = new InitializationStage($timezoneResolver, new PoiClassifier(), 'Europe/Berlin');
+        $gpsStage         = new GpsMetricsStage(new GeoDbscanHelper(), new StaypointDetector(), 1.0, 3, 3);
+        $densityStage     = new DensityStage();
+        $awayStage        = new AwayFlagStage($timezoneResolver, new BaseLocationResolver());
+
+        $initial = $initialStage->process($items, $home);
+        $gps     = $gpsStage->process($initial, $home);
+        $dense   = $densityStage->process($gps, $home);
+
+        return $awayStage->process($dense, $home);
+    }
+
+    private function fixedTimezoneResolver(DateTimeZone $timezone): TimezoneResolverInterface
+    {
+        return new readonly class($timezone) implements TimezoneResolverInterface {
+            public function __construct(private DateTimeZone $timezone)
+            {
+            }
+
+            public function resolveMediaTimezone(Media $media, DateTimeImmutable $takenAt, array $home): DateTimeZone
+            {
+                return $this->timezone;
+            }
+
+            public function resolveSummaryTimezone(array $summary, array $home): DateTimeZone
+            {
+                return $this->timezone;
+            }
+
+            public function determineLocalTimezoneOffset(array $offsetVotes, array $home): int
+            {
+                return (int) ($home['timezone_offset'] ?? 0);
+            }
+
+            public function determineLocalTimezoneIdentifier(array $identifierVotes, array $home, ?int $offset): string
+            {
+                return 'Europe/Berlin';
+            }
+        };
+    }
+
+    private function stageWithoutResolvedBaseLocation(DateTimeZone $timezone): AwayFlagStage
+    {
+        $baseLocationResolver = new class implements BaseLocationResolverInterface {
+            public function resolve(array $summary, ?array $nextSummary, array $home, DateTimeZone $timezone): ?array
+            {
+                return null;
+            }
+        };
+
+        return new AwayFlagStage(
+            $this->fixedTimezoneResolver($timezone),
+            $baseLocationResolver,
+            nextDayDominantDistanceFactor: 1.5,
+            nightWindowStartHour: 22,
+            nightWindowEndHour: 6,
+        );
+    }
+
+    /** @return HomeDescriptor */
+    private function berlinHome(): array
+    {
+        return [
+            'lat'             => 52.5200,
+            'lon'             => 13.4050,
+            'radius_km'       => 12.0,
+            'country'         => 'de',
+            'timezone_offset' => 60,
+            'centers'         => [[
+                'lat'           => 52.5200,
+                'lon'           => 13.4050,
+                'radius_km'     => 12.0,
+                'member_count'  => 0,
+                'dwell_seconds' => 0,
+            ]],
+        ];
     }
 }

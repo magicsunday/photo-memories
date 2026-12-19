@@ -14,13 +14,12 @@ namespace MagicSunday\Memories\Clusterer;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterLocationMetadataTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
+use MagicSunday\Memories\Clusterer\Service\ContextualClusterBridgeTrait;
+use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
+use MagicSunday\Memories\Clusterer\Service\ProgressAwareClusterTrait;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Service\Clusterer\CalendarClusterDraftTrait;
 use MagicSunday\Memories\Utility\CalendarFeatureHelper;
 use MagicSunday\Memories\Utility\LocationHelper;
 
@@ -41,8 +40,7 @@ final readonly class SeasonOverYearsClusterStrategy implements ClusterStrategyIn
 {
     use ContextualClusterBridgeTrait;
     use MediaFilterTrait;
-    use ClusterBuildHelperTrait;
-    use ClusterLocationMetadataTrait;
+    use CalendarClusterDraftTrait;
     use ProgressAwareClusterTrait;
 
     private const int PROGRESS_SEGMENTS = 25;
@@ -271,31 +269,7 @@ final readonly class SeasonOverYearsClusterStrategy implements ClusterStrategyIn
                 'time_range' => $time,
             ];
 
-            $tags = $this->collectDominantTags($list);
-
-            if ($tags !== []) {
-                $params = [...$params, ...$tags];
-            }
-
-            $params = $this->appendLocationMetadata($list, $params);
-
-            $qualityParams = $this->qualityAggregator->buildParams($list);
-
-            foreach ($qualityParams as $qualityKey => $qualityValue) {
-                if ($qualityValue !== null) {
-                    $params[$qualityKey] = $qualityValue;
-                }
-            }
-
-            $peopleParams = $this->buildPeopleParams($list);
-            $params       = [...$params, ...$peopleParams];
-
-            $out[] = new ClusterDraft(
-                algorithm: $this->name(),
-                params: $params,
-                centroid: ['lat' => $centroid['lat'], 'lon' => $centroid['lon']],
-                members: $this->toMemberIds($list)
-            );
+            $out[] = $this->buildCalendarDraft($list, $params, $centroid, $this->qualityAggregator);
         }
 
         return $out;

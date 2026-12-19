@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata;
 
 use DateTimeImmutable;
+use MagicSunday\Memories\Contract\Metadata\StaypointCandidateProviderInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Contract\StaypointCandidateProviderInterface;
 use MagicSunday\Memories\Utility\S2CellId;
 use MagicSunday\Memories\Value\PlaceId;
 

@@ -12,13 +12,11 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Test\Unit\Service\Indexing\Stage;
 
 use DateTimeImmutable;
-use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\EntityRepository;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
-use MagicSunday\Memories\Service\Hash\Contract\FastHashGeneratorInterface;
 use MagicSunday\Memories\Service\Indexing\Stage\DuplicateHandlingStage;
 use MagicSunday\Memories\Service\Metadata\MetadataFeatureVersion;
+use MagicSunday\Memories\Test\Support\MediaLookupExpectationsTrait;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -35,6 +33,8 @@ use function unlink;
 #[CoversClass(DuplicateHandlingStage::class)]
 final class DuplicateHandlingStageTest extends TestCase
 {
+    use MediaLookupExpectationsTrait;
+
     private ?string $tempFile = null;
 
     protected function tearDown(): void
@@ -60,36 +60,14 @@ final class DuplicateHandlingStageTest extends TestCase
 
         $fastHash = '4c3d2b1a0f0e0d0c';
 
-        $repository = $this->getMockBuilder(EntityRepository::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['findOneBy'])
-            ->getMock();
-        $repository->expects(self::once())
-            ->method('findOneBy')
-            ->with(['fastChecksumXxhash64' => $fastHash])
-            ->willReturn($media);
+        $repository = $this->expectMediaFoundByFastHash($fastHash, $media);
 
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects(self::once())
-            ->method('getRepository')
-            ->with(Media::class)
-            ->willReturn($repository);
+        $entityManager = $this->expectMediaRepositoryLookup($repository);
 
-        $fastHashGenerator = $this->createMock(FastHashGeneratorInterface::class);
-        $fastHashGenerator->expects(self::once())
-            ->method('hash')
-            ->with($filepath)
-            ->willReturn($fastHash);
+        $fastHashGenerator = $this->expectFastHashForPath($filepath, $fastHash);
 
         $stage   = new DuplicateHandlingStage($entityManager, $fastHashGenerator);
-        $context = MediaIngestionContext::create(
-            $filepath,
-            false,
-            false,
-            false,
-            false,
-            new BufferedOutput(OutputInterface::VERBOSITY_VERBOSE)
-        )->withDetectedMime('image/jpeg');
+        $context = $this->createContext($filepath)->withDetectedMime('image/jpeg');
 
         $result = $stage->process($context);
 
@@ -110,36 +88,14 @@ final class DuplicateHandlingStageTest extends TestCase
 
         $fastHash = 'feedfacecafebeef';
 
-        $repository = $this->getMockBuilder(EntityRepository::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['findOneBy'])
-            ->getMock();
-        $repository->expects(self::once())
-            ->method('findOneBy')
-            ->with(['fastChecksumXxhash64' => $fastHash])
-            ->willReturn($media);
+        $repository = $this->expectMediaFoundByFastHash($fastHash, $media);
 
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects(self::once())
-            ->method('getRepository')
-            ->with(Media::class)
-            ->willReturn($repository);
+        $entityManager = $this->expectMediaRepositoryLookup($repository);
 
-        $fastHashGenerator = $this->createMock(FastHashGeneratorInterface::class);
-        $fastHashGenerator->expects(self::once())
-            ->method('hash')
-            ->with($filepath)
-            ->willReturn($fastHash);
+        $fastHashGenerator = $this->expectFastHashForPath($filepath, $fastHash);
 
         $stage   = new DuplicateHandlingStage($entityManager, $fastHashGenerator);
-        $context = MediaIngestionContext::create(
-            $filepath,
-            false,
-            false,
-            false,
-            false,
-            new BufferedOutput(OutputInterface::VERBOSITY_VERBOSE)
-        );
+        $context = $this->createContext($filepath);
 
         $result = $stage->process($context);
 
@@ -157,48 +113,14 @@ final class DuplicateHandlingStageTest extends TestCase
         $checksum = (string) hash_file('sha256', $filepath);
         $fastHash = '1234567890abcdef';
 
-        $repository = $this->getMockBuilder(EntityRepository::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['findOneBy'])
-            ->getMock();
-        $repository->expects(self::exactly(2))
-            ->method('findOneBy')
-            ->willReturnCallback(function (array $criteria) use ($fastHash, $checksum): ?Media {
-                static $call = 0;
-                ++$call;
+        $repository = $this->expectNoMediaForHashes($fastHash, $checksum);
 
-                if ($call === 1) {
-                    self::assertSame(['fastChecksumXxhash64' => $fastHash], $criteria);
+        $entityManager = $this->expectMediaRepositoryLookup($repository);
 
-                    return null;
-                }
-
-                self::assertSame(['checksum' => $checksum], $criteria);
-
-                return null;
-            });
-
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects(self::once())
-            ->method('getRepository')
-            ->with(Media::class)
-            ->willReturn($repository);
-
-        $fastHashGenerator = $this->createMock(FastHashGeneratorInterface::class);
-        $fastHashGenerator->expects(self::once())
-            ->method('hash')
-            ->with($filepath)
-            ->willReturn($fastHash);
+        $fastHashGenerator = $this->expectFastHashForPath($filepath, $fastHash);
 
         $stage   = new DuplicateHandlingStage($entityManager, $fastHashGenerator);
-        $context = MediaIngestionContext::create(
-            $filepath,
-            false,
-            false,
-            false,
-            false,
-            new BufferedOutput(OutputInterface::VERBOSITY_VERBOSE)
-        )->withDetectedMime('image/jpeg');
+        $context = $this->createContext($filepath)->withDetectedMime('image/jpeg');
 
         $result = $stage->process($context);
 
@@ -218,36 +140,14 @@ final class DuplicateHandlingStageTest extends TestCase
         $fastHash = 'abcdefabcdefabcd';
         $media    = new Media($filepath, $checksum, 1);
 
-        $repository = $this->getMockBuilder(EntityRepository::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['findOneBy'])
-            ->getMock();
-        $repository->expects(self::once())
-            ->method('findOneBy')
-            ->with(['fastChecksumXxhash64' => $fastHash])
-            ->willReturn($media);
+        $repository = $this->expectMediaFoundByFastHash($fastHash, $media);
 
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects(self::once())
-            ->method('getRepository')
-            ->with(Media::class)
-            ->willReturn($repository);
+        $entityManager = $this->expectMediaRepositoryLookup($repository);
 
-        $fastHashGenerator = $this->createMock(FastHashGeneratorInterface::class);
-        $fastHashGenerator->expects(self::once())
-            ->method('hash')
-            ->with($filepath)
-            ->willReturn($fastHash);
+        $fastHashGenerator = $this->expectFastHashForPath($filepath, $fastHash);
 
         $stage   = new DuplicateHandlingStage($entityManager, $fastHashGenerator);
-        $context = MediaIngestionContext::create(
-            $filepath,
-            true,
-            false,
-            false,
-            false,
-            new BufferedOutput(OutputInterface::VERBOSITY_VERBOSE)
-        );
+        $context = $this->createContext($filepath, force: true);
 
         $result = $stage->process($context);
 
@@ -264,35 +164,17 @@ final class DuplicateHandlingStageTest extends TestCase
         $checksum = (string) hash_file('sha256', $filepath);
         $fastHash = 'abcdefabcdefabcd';
 
-        $repository = $this->getMockBuilder(EntityRepository::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['findOneBy'])
-            ->getMock();
+        $repository = $this->mockMediaRepository();
         $repository->expects(self::exactly(2))
             ->method('findOneBy')
             ->willReturn(null);
 
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects(self::once())
-            ->method('getRepository')
-            ->with(Media::class)
-            ->willReturn($repository);
+        $entityManager = $this->expectMediaRepositoryLookup($repository);
 
-        $fastHashGenerator = $this->createMock(FastHashGeneratorInterface::class);
-        $fastHashGenerator->expects(self::once())
-            ->method('hash')
-            ->with($filepath)
-            ->willReturn($fastHash);
+        $fastHashGenerator = $this->expectFastHashForPath($filepath, $fastHash);
 
         $stage   = new DuplicateHandlingStage($entityManager, $fastHashGenerator);
-        $context = MediaIngestionContext::create(
-            $filepath,
-            false,
-            false,
-            false,
-            false,
-            new BufferedOutput(OutputInterface::VERBOSITY_VERBOSE)
-        )->withDetectedMime('image/heic', true, true, true);
+        $context = $this->createContext($filepath)->withDetectedMime('image/heic', true, true, true);
 
         $result = $stage->process($context);
 
@@ -303,6 +185,18 @@ final class DuplicateHandlingStageTest extends TestCase
         self::assertTrue($media->isHevc());
         self::assertSame('image/heic', $media->getMime());
         self::assertSame($checksum, $media->getChecksum());
+    }
+
+    private function createContext(string $filepath, bool $force = false): MediaIngestionContext
+    {
+        return MediaIngestionContext::create(
+            $filepath,
+            $force,
+            false,
+            false,
+            false,
+            new BufferedOutput(OutputInterface::VERBOSITY_VERBOSE),
+        );
     }
 
     private function createTempFile(string $extension, string $content): string

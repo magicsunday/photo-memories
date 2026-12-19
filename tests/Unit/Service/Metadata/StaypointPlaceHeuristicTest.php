@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Service\Metadata;
 
+use MagicSunday\Memories\Contract\Metadata\StaypointCandidateProviderInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Contract\StaypointCandidateProviderInterface;
 use MagicSunday\Memories\Service\Metadata\StaypointPlaceHeuristic;
 use MagicSunday\Memories\Test\TestCase;
 use MagicSunday\Memories\Utility\S2CellId;

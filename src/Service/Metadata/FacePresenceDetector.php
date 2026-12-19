@@ -11,41 +11,22 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Metadata;
 
-use InvalidArgumentException;
 use MagicSunday\Memories\Contract\Metadata\FaceDetectionBackendInterface;
+use MagicSunday\Memories\Contract\Metadata\VideoPosterFrameExtractorInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Support\VideoPosterFrameTrait;
+use MagicSunday\Memories\Support\MimeType;
 
 use function is_file;
-use function is_string;
-use function str_starts_with;
 
 /**
  * Detects faces on still images or poster frames extracted from videos.
  */
 final class FacePresenceDetector implements SingleMetadataExtractorInterface
 {
-    use VideoPosterFrameTrait;
-
-    private string $ffmpegBinary;
-
-    private string $ffprobeBinary;
-
-    private float $posterFrameSecond;
-
     public function __construct(
         private readonly FaceDetectionBackendInterface $backend,
-        string $ffmpegBinary = 'ffmpeg',
-        string $ffprobeBinary = 'ffprobe',
-        float $posterFrameSecond = 1.0,
+        private readonly VideoPosterFrameExtractorInterface $posterFrames,
     ) {
-        if ($posterFrameSecond < 0.0) {
-            throw new InvalidArgumentException('posterFrameSecond must be greater or equal to zero.');
-        }
-
-        $this->ffmpegBinary      = $ffmpegBinary !== '' ? $ffmpegBinary : 'ffmpeg';
-        $this->ffprobeBinary     = $ffprobeBinary !== '' ? $ffprobeBinary : 'ffprobe';
-        $this->posterFrameSecond = $posterFrameSecond;
     }
 
     public function supports(string $filepath, Media $media): bool
@@ -54,13 +35,7 @@ final class FacePresenceDetector implements SingleMetadataExtractorInterface
             return false;
         }
 
-        if ($this->isVideoMedia($media)) {
-            return true;
-        }
-
-        $mime = $media->getMime();
-
-        return is_string($mime) && str_starts_with($mime, 'image/');
+        return MimeType::isImageOrVideo($media->getMime()) || $media->isVideo();
     }
 
     public function extract(string $filepath, Media $media): Media
@@ -80,8 +55,8 @@ final class FacePresenceDetector implements SingleMetadataExtractorInterface
         $sourcePath = $filepath;
         $posterPath = null;
 
-        if ($this->isVideoMedia($media)) {
-            $posterPath = $this->createPosterFrame($filepath);
+        if ($media->isVideo() || MimeType::isVideo($media->getMime())) {
+            $posterPath = $this->posterFrames->createPosterFrame($filepath);
 
             if ($posterPath === null) {
                 return $media;
@@ -91,7 +66,7 @@ final class FacePresenceDetector implements SingleMetadataExtractorInterface
         }
 
         if (!is_file($sourcePath)) {
-            $this->cleanupPosterFrame($posterPath);
+            $this->posterFrames->cleanupPosterFrame($posterPath);
 
             return $media;
         }
@@ -99,7 +74,7 @@ final class FacePresenceDetector implements SingleMetadataExtractorInterface
         try {
             $result = $this->backend->detectFaces($sourcePath, $media);
         } finally {
-            $this->cleanupPosterFrame($posterPath);
+            $this->posterFrames->cleanupPosterFrame($posterPath);
         }
 
         if (!$result->isAvailable()) {

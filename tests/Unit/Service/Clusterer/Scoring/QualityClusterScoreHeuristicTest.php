@@ -12,11 +12,11 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Test\Unit\Service\Clusterer\Scoring;
 
 use MagicSunday\Memories\Clusterer\ClusterDraft;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
+use MagicSunday\Memories\Contract\Clusterer\ImageQualityEstimatorInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Clusterer\Quality\ImageQualityEstimatorInterface;
-use MagicSunday\Memories\Service\Clusterer\Quality\ImageQualityRawMetrics;
-use MagicSunday\Memories\Service\Clusterer\Quality\ImageQualityScore;
+use MagicSunday\Memories\Model\Clusterer\ImageQualityRawMetrics;
+use MagicSunday\Memories\Model\Clusterer\ImageQualityScore;
 use MagicSunday\Memories\Service\Clusterer\Scoring\QualityClusterScoreHeuristic;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;

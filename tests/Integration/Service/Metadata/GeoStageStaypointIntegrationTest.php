@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Integration\Service\Metadata;
 
+use MagicSunday\Memories\Contract\Metadata\StaypointCandidateProviderInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Service\Indexing\Stage\GeoStage;
-use MagicSunday\Memories\Service\Metadata\Contract\StaypointCandidateProviderInterface;
 use MagicSunday\Memories\Service\Metadata\GeoFeatureEnricher;
 use MagicSunday\Memories\Service\Metadata\StaypointPlaceHeuristic;
 use MagicSunday\Memories\Test\TestCase;

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Clusterer\Title;
 
 use MagicSunday\Memories\Clusterer\ClusterDraft;
+use MagicSunday\Memories\Support\StoryTitleText;
 use MagicSunday\Memories\Utility\MediaMath;
 use NumberFormatter;
 
@@ -129,7 +130,7 @@ final readonly class RouteSummarizer
         $stopLabel = $stopCount === 1 ? '1 Stopp' : sprintf('%d Stopps', $stopCount);
         $legLabel  = $legCount === 1 ? '1 Etappe' : sprintf('%d Etappen', $legCount);
 
-        $metricsLabel = $this->joinParts([$distanceLabel, $stopLabel]);
+        $metricsLabel = StoryTitleText::joinParts([$distanceLabel, $stopLabel]);
 
         return new RouteSummary(
             routeLabel: $route,
@@ -364,23 +365,5 @@ final readonly class RouteSummarizer
         }
 
         return PHP_INT_MAX;
-    }
-
-    /**
-     * @param list<string> $parts
-     */
-    private function joinParts(array $parts): string
-    {
-        $filtered = [];
-
-        foreach ($parts as $part) {
-            $trimmed = trim($part);
-
-            if ($trimmed !== '') {
-                $filtered[] = $trimmed;
-            }
-        }
-
-        return implode(' • ', $filtered);
     }
 }

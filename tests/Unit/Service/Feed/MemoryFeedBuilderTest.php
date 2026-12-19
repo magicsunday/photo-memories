@@ -33,13 +33,6 @@ final class MemoryFeedBuilderTest extends TestCase
     #[Test]
     public function filtersHiddenMediaFromFeedItems(): void
     {
-        $titleGen = self::createStub(TitleGeneratorInterface::class);
-        $titleGen->method('makeTitle')->willReturn('Titel');
-        $titleGen->method('makeSubtitle')->willReturn('Untertitel');
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
-
         $visible = $this->buildMedia(1, false);
         $hidden  = $this->buildMedia(2, true);
 
@@ -50,19 +43,7 @@ final class MemoryFeedBuilderTest extends TestCase
             ->with([1, 2], false)
             ->willReturn([$visible, $hidden]);
 
-        $seriesHighlightService = new SeriesHighlightService();
-
-        $builder = new MemoryFeedBuilder(
-            $titleGen,
-            $coverPicker,
-            $mediaRepository,
-            $seriesHighlightService,
-            minScore: 0.0,
-            minMembers: 1,
-            maxPerDay: 5,
-            maxTotal: 10,
-            maxPerAlgorithm: 5,
-        );
+        $builder = $this->buildStandardFeed($mediaRepository, minScore: 0.0, minMembers: 1);
 
         $cluster = new ClusterDraft(
             algorithm: 'test',
@@ -195,13 +176,6 @@ final class MemoryFeedBuilderTest extends TestCase
     #[Test]
     public function usesCuratedOverlayWhenAvailable(): void
     {
-        $titleGen = self::createStub(TitleGeneratorInterface::class);
-        $titleGen->method('makeTitle')->willReturn('Titel');
-        $titleGen->method('makeSubtitle')->willReturn('Untertitel');
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
-
         $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository
             ->expects(self::once())
@@ -214,25 +188,13 @@ final class MemoryFeedBuilderTest extends TestCase
                 $this->buildMedia(4, false, new DateTimeImmutable('2024-01-01T13:00:00Z')),
             ]);
 
-        $seriesHighlightService = new SeriesHighlightService();
-
-        $builder = new MemoryFeedBuilder(
-            $titleGen,
-            $coverPicker,
-            $mediaRepository,
-            $seriesHighlightService,
-            minScore: 0.1,
-            minMembers: 2,
-            maxPerDay: 5,
-            maxTotal: 10,
-            maxPerAlgorithm: 5,
-        );
+        $builder = $this->buildStandardFeed($mediaRepository, minScore: 0.1, minMembers: 2);
 
         $params = [
             'score'          => 0.8,
             'time_range'     => ['to' => time()],
             'member_quality' => [
-                'ordered' => [3, 1, 4],
+                'ordered' => ['3', 1, '01', 0, 'bad', -1, 4],
                 'summary' => [
                     'selection_profile' => ['minimum_total' => 3],
                     'selection_counts'  => ['curated' => 3],
@@ -259,119 +221,32 @@ final class MemoryFeedBuilderTest extends TestCase
         self::assertIsArray($feedOverlay);
         self::assertTrue($feedOverlay['used']);
         self::assertSame(3, $feedOverlay['minimum_total']);
+        self::assertSame(3, $feedOverlay['requested_count']);
         self::assertSame(3, $feedOverlay['applied_count']);
     }
 
-    #[Test]
-    public function fallsBackToChronologicalWhenCuratedBelowMinimum(): void
+    /** @return iterable<string, array{string, float, array<string, mixed>, int, list<int>, int}> */
+    public static function insufficientCuratedOverlayProvider(): iterable
     {
-        $titleGen = self::createStub(TitleGeneratorInterface::class);
-        $titleGen->method('makeTitle')->willReturn('Titel');
-        $titleGen->method('makeSubtitle')->willReturn('Untertitel');
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
-
-        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
-        $mediaRepository
-            ->expects(self::once())
-            ->method('findByIds')
-            ->with([1, 2, 3, 4], false)
-            ->willReturn([
-                $this->buildMedia(1, false, new DateTimeImmutable('2024-01-01T09:00:00Z')),
-                $this->buildMedia(2, false, new DateTimeImmutable('2024-01-01T10:00:00Z')),
-                $this->buildMedia(3, false, new DateTimeImmutable('2024-01-01T11:00:00Z')),
-                $this->buildMedia(4, false, new DateTimeImmutable('2024-01-01T12:00:00Z')),
-            ]);
-
-        $seriesHighlightService = new SeriesHighlightService();
-
-        $builder = new MemoryFeedBuilder(
-            $titleGen,
-            $coverPicker,
-            $mediaRepository,
-            $seriesHighlightService,
-            minScore: 0.1,
-            minMembers: 3,
-            maxPerDay: 5,
-            maxTotal: 10,
-            maxPerAlgorithm: 5,
-        );
-
-        $params = [
-            'score'          => 0.75,
-            'time_range'     => ['to' => time()],
-            'member_quality' => [
+        yield 'curated count below the profile minimum' => [
+            'fallback',
+            0.75,
+            [
                 'ordered' => [4, 2],
                 'summary' => [
                     'selection_profile' => ['minimum_total' => 3],
                     'selection_counts'  => ['curated' => 2],
                 ],
             ],
+            3,
+            [3, 1, 2, 4],
+            3,
         ];
 
-        $cluster = new ClusterDraft(
-            algorithm: 'fallback',
-            params: $params,
-            centroid: ['lat' => 0.0, 'lon' => 0.0],
-            members: [1, 2, 3, 4],
-        );
-        $cluster->setCoverMediaId(3);
-
-        $result = $builder->build([$cluster]);
-
-        self::assertCount(1, $result);
-        $item = $result[0];
-
-        self::assertSame([3, 1, 2, 4], $item->getMemberIds());
-
-        $feedOverlay = $item->getParams()['member_quality']['feed_overlay'] ?? null;
-        self::assertIsArray($feedOverlay);
-        self::assertFalse($feedOverlay['used']);
-        self::assertSame(3, $feedOverlay['minimum_total']);
-        self::assertArrayNotHasKey('applied_count', $feedOverlay);
-    }
-
-    #[Test]
-    public function fallsBackWhenPolicyMinimumExceedsOrderedOverlay(): void
-    {
-        $titleGen = self::createStub(TitleGeneratorInterface::class);
-        $titleGen->method('makeTitle')->willReturn('Titel');
-        $titleGen->method('makeSubtitle')->willReturn('Untertitel');
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
-
-        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
-        $mediaRepository
-            ->expects(self::once())
-            ->method('findByIds')
-            ->with([1, 2, 3, 4], false)
-            ->willReturn([
-                $this->buildMedia(1, false, new DateTimeImmutable('2024-01-01T09:00:00Z')),
-                $this->buildMedia(2, false, new DateTimeImmutable('2024-01-01T10:00:00Z')),
-                $this->buildMedia(3, false, new DateTimeImmutable('2024-01-01T11:00:00Z')),
-                $this->buildMedia(4, false, new DateTimeImmutable('2024-01-01T12:00:00Z')),
-            ]);
-
-        $seriesHighlightService = new SeriesHighlightService();
-
-        $builder = new MemoryFeedBuilder(
-            $titleGen,
-            $coverPicker,
-            $mediaRepository,
-            $seriesHighlightService,
-            minScore: 0.1,
-            minMembers: 3,
-            maxPerDay: 5,
-            maxTotal: 10,
-            maxPerAlgorithm: 5,
-        );
-
-        $params = [
-            'score'          => 0.8,
-            'time_range'     => ['to' => time()],
-            'member_quality' => [
+        yield 'policy minimum exceeds the ordered overlay' => [
+            'policy-fallback',
+            0.8,
+            [
                 'ordered' => [4, 2, 1],
                 'summary' => [
                     'selection_policy_details' => ['minimum_total' => 5],
@@ -382,40 +257,69 @@ final class MemoryFeedBuilderTest extends TestCase
                     'policy' => ['minimum_total' => 5],
                 ],
             ],
+            4,
+            [4, 1, 2, 3],
+            5,
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $memberQuality
+     * @param list<int>            $expectedMembers
+     */
+    #[Test]
+    #[DataProvider('insufficientCuratedOverlayProvider')]
+    public function fallsBackToChronologicalWhenCuratedOverlayIsInsufficient(
+        string $algorithm,
+        float $score,
+        array $memberQuality,
+        int $coverId,
+        array $expectedMembers,
+        int $minimumTotal,
+    ): void {
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
+        $mediaRepository
+            ->expects(self::once())
+            ->method('findByIds')
+            ->with([1, 2, 3, 4], false)
+            ->willReturn([
+                $this->buildMedia(1, false, new DateTimeImmutable('2024-01-01T09:00:00Z')),
+                $this->buildMedia(2, false, new DateTimeImmutable('2024-01-01T10:00:00Z')),
+                $this->buildMedia(3, false, new DateTimeImmutable('2024-01-01T11:00:00Z')),
+                $this->buildMedia(4, false, new DateTimeImmutable('2024-01-01T12:00:00Z')),
+            ]);
+
+        $builder = $this->buildStandardFeed($mediaRepository, minScore: 0.1, minMembers: 3);
 
         $cluster = new ClusterDraft(
-            algorithm: 'policy-fallback',
-            params: $params,
+            algorithm: $algorithm,
+            params: [
+                'score'          => $score,
+                'time_range'     => ['to' => time()],
+                'member_quality' => $memberQuality,
+            ],
             centroid: ['lat' => 0.0, 'lon' => 0.0],
             members: [1, 2, 3, 4],
         );
-        $cluster->setCoverMediaId(4);
+        $cluster->setCoverMediaId($coverId);
 
         $result = $builder->build([$cluster]);
 
         self::assertCount(1, $result);
         $item = $result[0];
 
-        self::assertSame([4, 1, 2, 3], $item->getMemberIds());
+        self::assertSame($expectedMembers, $item->getMemberIds());
 
         $feedOverlay = $item->getParams()['member_quality']['feed_overlay'] ?? null;
         self::assertIsArray($feedOverlay);
         self::assertFalse($feedOverlay['used']);
-        self::assertSame(5, $feedOverlay['minimum_total']);
+        self::assertSame($minimumTotal, $feedOverlay['minimum_total']);
         self::assertArrayNotHasKey('applied_count', $feedOverlay);
     }
 
     #[Test]
     public function honoursQualityAndPeopleThresholds(): void
     {
-        $titleGen = self::createStub(TitleGeneratorInterface::class);
-        $titleGen->method('makeTitle')->willReturn('Titel');
-        $titleGen->method('makeSubtitle')->willReturn('Untertitel');
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
-
         $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository
             ->expects(self::once())
@@ -426,13 +330,11 @@ final class MemoryFeedBuilderTest extends TestCase
                 $this->buildMedia(102, false),
             ]);
 
-        $seriesHighlightService = new SeriesHighlightService();
-
         $builder = new MemoryFeedBuilder(
-            $titleGen,
-            $coverPicker,
+            $this->fixedTitles(),
+            $this->firstMemberCover(),
             $mediaRepository,
-            $seriesHighlightService,
+            new SeriesHighlightService(),
             minScore: 0.3,
             minMembers: 1,
             maxPerDay: 5,
@@ -499,13 +401,6 @@ final class MemoryFeedBuilderTest extends TestCase
     #[Test]
     public function appliesCustomPersonalizationProfile(): void
     {
-        $titleGen = self::createStub(TitleGeneratorInterface::class);
-        $titleGen->method('makeTitle')->willReturn('Titel');
-        $titleGen->method('makeSubtitle')->willReturn('Untertitel');
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
-
         $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository
             ->expects(self::once())
@@ -513,13 +408,11 @@ final class MemoryFeedBuilderTest extends TestCase
             ->with([301], false)
             ->willReturn([$this->buildMedia(301, false)]);
 
-        $seriesHighlightService = new SeriesHighlightService();
-
         $builder = new MemoryFeedBuilder(
-            $titleGen,
-            $coverPicker,
+            $this->fixedTitles(),
+            $this->firstMemberCover(),
             $mediaRepository,
-            $seriesHighlightService,
+            new SeriesHighlightService(),
             minScore: 0.5,
             minMembers: 1,
             maxPerDay: 5,
@@ -614,26 +507,17 @@ final class MemoryFeedBuilderTest extends TestCase
     #[Test]
     public function appliesFavouritePersonBoostFromPreferences(): void
     {
-        $titleGen = self::createStub(TitleGeneratorInterface::class);
-        $titleGen->method('makeTitle')->willReturn('Titel');
-        $titleGen->method('makeSubtitle')->willReturn('Untertitel');
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
-
         $media = $this->buildMedia(1, false, new DateTimeImmutable('2024-01-01T10:00:00Z'));
         $media->setPersons(['Alice']);
 
         $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository->expects(self::once())->method('findByIds')->with([1], false)->willReturn([$media]);
 
-        $seriesHighlightService = new SeriesHighlightService();
-
         $builder = new MemoryFeedBuilder(
-            $titleGen,
-            $coverPicker,
+            $this->fixedTitles(),
+            $this->firstMemberCover(),
             $mediaRepository,
-            $seriesHighlightService,
+            new SeriesHighlightService(),
             minScore: 0.0,
             minMembers: 1,
             maxPerDay: 5,
@@ -682,25 +566,16 @@ final class MemoryFeedBuilderTest extends TestCase
     #[Test]
     public function appliesNegativePlacePenaltyFromPreferences(): void
     {
-        $titleGen = self::createStub(TitleGeneratorInterface::class);
-        $titleGen->method('makeTitle')->willReturn('Titel');
-        $titleGen->method('makeSubtitle')->willReturn('Untertitel');
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
-
         $media = $this->buildMedia(5, false, new DateTimeImmutable('2024-01-01T10:00:00Z'));
 
         $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository->expects(self::once())->method('findByIds')->with([5], false)->willReturn([$media]);
 
-        $seriesHighlightService = new SeriesHighlightService();
-
         $builder = new MemoryFeedBuilder(
-            $titleGen,
-            $coverPicker,
+            $this->fixedTitles(),
+            $this->firstMemberCover(),
             $mediaRepository,
-            $seriesHighlightService,
+            new SeriesHighlightService(),
             minScore: 0.0,
             minMembers: 1,
             maxPerDay: 5,
@@ -799,5 +674,37 @@ final class MemoryFeedBuilderTest extends TestCase
                 new FeedVisibilityFilter([], [], [], ['2024-01-05']),
             ],
         ];
+    }
+
+    private function buildStandardFeed(MemberMediaLookupInterface $mediaRepository, float $minScore, int $minMembers): MemoryFeedBuilder
+    {
+        return new MemoryFeedBuilder(
+            $this->fixedTitles(),
+            $this->firstMemberCover(),
+            $mediaRepository,
+            new SeriesHighlightService(),
+            minScore: $minScore,
+            minMembers: $minMembers,
+            maxPerDay: 5,
+            maxTotal: 10,
+            maxPerAlgorithm: 5,
+        );
+    }
+
+    private function fixedTitles(): TitleGeneratorInterface
+    {
+        $titleGen = self::createStub(TitleGeneratorInterface::class);
+        $titleGen->method('makeTitle')->willReturn('Titel');
+        $titleGen->method('makeSubtitle')->willReturn('Untertitel');
+
+        return $titleGen;
+    }
+
+    private function firstMemberCover(): CoverPickerInterface
+    {
+        $coverPicker = self::createStub(CoverPickerInterface::class);
+        $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
+
+        return $coverPicker;
     }
 }

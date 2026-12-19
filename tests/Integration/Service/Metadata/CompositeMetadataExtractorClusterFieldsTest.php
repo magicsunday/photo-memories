@@ -15,13 +15,13 @@ use DateTimeImmutable;
 use DateTimeZone;
 use MagicSunday\Memories\Clusterer\Contract\TimezoneResolverInterface;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Service\Metadata\CaptureTimeResolver;
 use MagicSunday\Memories\Service\Metadata\CompositeMetadataExtractor;
 use MagicSunday\Memories\Service\Metadata\DaypartEnricher;
 use MagicSunday\Memories\Service\Metadata\GeoFeatureEnricher;
 use MagicSunday\Memories\Service\Metadata\MetadataExtractorPipelineConfiguration;
 use MagicSunday\Memories\Service\Metadata\MetadataExtractorTelemetry;
 use MagicSunday\Memories\Service\Metadata\SingleMetadataExtractorInterface;
-use MagicSunday\Memories\Service\Metadata\Support\CaptureTimeResolver;
 use MagicSunday\Memories\Test\TestCase;
 use MagicSunday\Memories\Utility\MediaMath;
 use MagicSunday\Memories\Utility\S2CellId;
@@ -39,7 +39,7 @@ use function unlink;
  * Integration guard for the composite metadata pipeline.
  *
  * Verified fields are consumed by:
- * - AbstractAtHomeClusterStrategy (distanceKmFromHome/geoCell)
+ * - AtHomeClusterStrategy (distanceKmFromHome/geoCell)
  * - NightlifeEventClusterStrategy & GoldenHourClusterStrategy (features['calendar']['daypart'], sceneTags, keywords)
  * - ClusterQualityAggregator (quality metrics)
  * - PersonCohortClusterStrategy & ClusterBuildHelperTrait (persons/keywords)

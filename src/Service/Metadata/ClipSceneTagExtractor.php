@@ -13,8 +13,8 @@ namespace MagicSunday\Memories\Service\Metadata;
 
 use InvalidArgumentException;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Indexing\IndexLogHelper;
 use MagicSunday\Memories\Support\IndexLogEntry;
-use MagicSunday\Memories\Support\IndexLogHelper;
 
 use function array_keys;
 use function array_map;

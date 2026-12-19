@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata;
 
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Support\ImageOrVideoSupportTrait;
+use MagicSunday\Memories\Support\MimeType;
 
 use function array_values;
 use function basename;
@@ -39,11 +39,9 @@ use const PATHINFO_FILENAME;
  */
 final class AppleHeuristicsExtractor implements SingleMetadataExtractorInterface
 {
-    use ImageOrVideoSupportTrait;
-
     public function supports(string $filepath, Media $media): bool
     {
-        return $this->supportsImageOrVideoMime($media);
+        return MimeType::isImageOrVideo($media->getMime());
     }
 
     public function extract(string $filepath, Media $media): Media

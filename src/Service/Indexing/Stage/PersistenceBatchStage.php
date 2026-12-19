@@ -16,7 +16,7 @@ use InvalidArgumentException;
 use MagicSunday\Memories\Contract\Indexing\FinalizableMediaIngestionStageInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
-use MagicSunday\Memories\Service\Indexing\Support\PersistedMediaTracker;
+use MagicSunday\Memories\Service\Indexing\PersistedMediaTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

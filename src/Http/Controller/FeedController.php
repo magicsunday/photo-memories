@@ -24,6 +24,7 @@ use MagicSunday\Memories\Feed\MemoryFeedItem;
 use MagicSunday\Memories\Http\Request;
 use MagicSunday\Memories\Http\Response\BinaryFileResponse;
 use MagicSunday\Memories\Http\Response\JsonResponse;
+use MagicSunday\Memories\Model\Clusterer\ClusterEntityToDraftMapper;
 use MagicSunday\Memories\Repository\ClusterRepository;
 use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Feed\AlgorithmLabelProvider;
@@ -39,7 +40,6 @@ use MagicSunday\Memories\Service\Slideshow\SlideshowVideoManagerInterface;
 use MagicSunday\Memories\Service\Slideshow\SlideshowVideoStatus;
 use MagicSunday\Memories\Service\Slideshow\TransitionSequenceGenerator;
 use MagicSunday\Memories\Service\Thumbnail\ThumbnailServiceInterface;
-use MagicSunday\Memories\Support\ClusterEntityToDraftMapper;
 use RuntimeException;
 use Stringable;
 

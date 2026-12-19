@@ -1,3 +1,5 @@
+import { buildDetailQueryParams, buildFeedQueryParams } from './feed-query.js';
+
 const defaultFilters = {
   score: '0.35',
   strategie: '',
@@ -290,21 +292,7 @@ async function fetchFeed() {
   state.error = null;
   updateStatus();
 
-  const params = new URLSearchParams();
-  const scoreValue = Number.parseFloat(state.filters.score);
-  if (!Number.isNaN(scoreValue) && scoreValue > 0) {
-    params.set('score', scoreValue.toString());
-  }
-
-  if (state.filters.strategie) {
-    params.set('strategie', state.filters.strategie);
-  }
-
-  if (state.filters.datum) {
-    params.set('datum', state.filters.datum);
-  }
-
-  params.set('limit', '24');
+  const params = buildFeedQueryParams(state.filters);
 
   try {
     const response = await fetch(`/api/feed?${params.toString()}`, {
@@ -747,7 +735,7 @@ function openDetail(item, triggerElement) {
 }
 
 async function fetchDetailData(itemId) {
-  const params = buildDetailQueryParams();
+  const params = buildDetailQueryParams(state.filters);
   const query = params.toString();
   const url = query === ''
     ? `/api/feed/${encodeURIComponent(itemId)}`
@@ -811,28 +799,6 @@ async function fetchDetail(itemId) {
   }
 
   renderDetailOverlay();
-}
-
-function buildDetailQueryParams() {
-  const params = new URLSearchParams();
-
-  const scoreValue = Number.parseFloat(state.filters.score);
-  if (!Number.isNaN(scoreValue) && scoreValue > 0) {
-    params.set('score', scoreValue.toString());
-  }
-
-  if (state.filters.strategie) {
-    params.set('strategie', state.filters.strategie);
-  }
-
-  if (state.filters.datum) {
-    params.set('datum', state.filters.datum);
-  }
-
-  params.set('felder', 'basis,zeit,galerie,slideshow');
-  params.set('metaFelder', 'basis');
-
-  return params;
 }
 
 function closeDetail() {

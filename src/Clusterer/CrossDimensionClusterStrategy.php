@@ -11,20 +11,14 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Clusterer;
 
-use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterBuildHelperTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
+use MagicSunday\Memories\Clusterer\Service\ContextualClusterBridgeTrait;
+use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
+use MagicSunday\Memories\Clusterer\Service\ProgressAwareClusterTrait;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Utility\MediaMath;
-
-use function assert;
-use function count;
-use function usort;
 
 /**
  * Clusters items that are both temporally and spatially close.
@@ -75,71 +69,15 @@ final readonly class CrossDimensionClusterStrategy implements ClusterStrategyInt
         // Filter: need time; prefer GPS (we allow some without GPS as long as cluster centroid is stable)
         $withTime = $this->filterTimestampedItems($items);
 
-        if (count($withTime) < $this->minItemsPerRun) {
-            return [];
-        }
-
-        usort($withTime, static fn (Media $a, Media $b): int => $a->getTakenAt() <=> $b->getTakenAt());
-
-        /** @var list<list<Media>> $runs */
-        $runs = [];
-        /** @var list<Media> $buf */
-        $buf    = [];
-        $lastTs = null;
-
-        foreach ($withTime as $m) {
-            $takenAt = $m->getTakenAt();
-
-            if (!$takenAt instanceof DateTimeImmutable) {
-                continue;
-            }
-
-            $ts = $takenAt->getTimestamp();
-
-            if ($lastTs !== null && ($ts - $lastTs) > $this->timeGapSeconds) {
-                $runs[] = $buf;
-                $buf    = [];
-            }
-
-            $buf[]  = $m;
-            $lastTs = $ts;
-        }
-
-        $runs[] = $buf;
-
-        $eligibleRuns = $this->filterListsByMinItems($runs, $this->minItemsPerRun);
+        $eligibleRuns = $this->groupTimestampedRuns($withTime, $this->timeGapSeconds, $this->minItemsPerRun);
 
         /** @var list<ClusterDraft> $out */
         $out = [];
 
         foreach ($eligibleRuns as $run) {
-            $gps      = $this->filterGpsItems($run);
-            $centroid = $gps !== []
-                ? MediaMath::centroid($gps)
-                : ['lat' => 0.0, 'lon' => 0.0];
+            $centroid = $this->compactGpsCentroid($this->filterGpsItems($run), $this->radiusMeters);
 
-            $ok = true;
-
-            foreach ($gps as $m) {
-                $lat = $m->getGpsLat();
-                $lon = $m->getGpsLon();
-                assert($lat !== null && $lon !== null);
-
-                $dist = MediaMath::haversineDistanceInMeters(
-                    $centroid['lat'],
-                    $centroid['lon'],
-                    $lat,
-                    $lon
-                );
-
-                if ($dist > $this->radiusMeters) {
-                    $ok = false;
-
-                    break;
-                }
-            }
-
-            if (!$ok) {
+            if ($centroid === null) {
                 continue;
             }
 

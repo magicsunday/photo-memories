@@ -12,9 +12,9 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Clusterer;
 
 use DateTimeImmutable;
-use MagicSunday\Memories\Clusterer\Support\ClusterDeviceMetadataAggregator;
-use MagicSunday\Memories\Clusterer\Support\ClusterPeopleAggregator;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Clusterer\ClusterDeviceMetadataAggregator;
+use MagicSunday\Memories\Model\Clusterer\ClusterPeopleAggregator;
 use MagicSunday\Memories\Utility\S2CellId;
 
 use function array_key_exists;

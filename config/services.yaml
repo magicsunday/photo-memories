@@ -20,6 +20,8 @@ services:
             - '../src/{Memories,Dependencies}.php'
             - '../src/Entity/'
             - '../src/Service/Feed/FeedUserPreferences.php'
+            - '../src/Clusterer/Service/AtHomeClusterStrategy.php'
+            - '../src/Support/ObjectCache.php'
 
     _instanceof:
         Symfony\Component\Console\Command\Command:
@@ -28,7 +30,7 @@ services:
     MagicSunday\Memories\Application:
         public: true
         arguments:
-            $commands: !tagged command
+            $commands: !tagged_iterator command
 
     Psr\Log\LoggerInterface:
         class: Psr\Log\NullLogger
@@ -74,13 +76,13 @@ services:
     Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface:
         alias: parameter_bag
 
-    MagicSunday\Memories\Service\Hash\Contract\FastHashGeneratorInterface:
+    MagicSunday\Memories\Contract\Hash\FastHashGeneratorInterface:
         alias: MagicSunday\Memories\Service\Hash\Xxhash64FileHasher
 
-    MagicSunday\Memories\Service\Clusterer\Contract\ClusterJobRunnerInterface:
+    MagicSunday\Memories\Contract\Clusterer\ClusterJobRunnerInterface:
         alias: MagicSunday\Memories\Service\Clusterer\DefaultClusterJobRunner
 
-    MagicSunday\Memories\Service\Clusterer\Contract\HybridClustererInterface:
+    MagicSunday\Memories\Contract\Clusterer\HybridClustererInterface:
         alias: MagicSunday\Memories\Service\Clusterer\HybridClusterer
 
     MagicSunday\Memories\Contract\Clusterer\ClusterPersistenceInterface:
@@ -190,7 +192,7 @@ services:
 
     MagicSunday\Memories\Service\Metadata\XmpIptcExtractor:
         arguments:
-            $telemetry: '@MagicSunday\Memories\Service\Indexing\Support\MediaIngestionTelemetryCollector'
+            $telemetry: '@MagicSunday\Memories\Service\Indexing\MediaIngestionTelemetryCollector'
         tags:
             - { name: 'memories.metadata_extractor', priority: 180 }
 
@@ -232,7 +234,10 @@ services:
         tags:
             - { name: 'memories.metadata_extractor', priority: 110 }
 
-    MagicSunday\Memories\Service\Metadata\Support\FilenameDateParser: ~
+    MagicSunday\Memories\Contract\Metadata\CaptureTimeResolverInterface:
+        alias: MagicSunday\Memories\Service\Metadata\CaptureTimeResolver
+
+    MagicSunday\Memories\Support\FilenameDateParser: ~
 
     MagicSunday\Memories\Service\Metadata\TimeNormalizer:
         arguments:
@@ -242,14 +247,14 @@ services:
         tags:
             - { name: 'memories.metadata_extractor', priority: 100 }
 
-    MagicSunday\Memories\Service\Metadata\DoctrineStaypointCandidateProvider: ~
+    MagicSunday\Memories\Adapter\Metadata\DoctrineStaypointCandidateProvider: ~
 
-    MagicSunday\Memories\Service\Metadata\Contract\StaypointCandidateProviderInterface:
-        alias: MagicSunday\Memories\Service\Metadata\DoctrineStaypointCandidateProvider
+    MagicSunday\Memories\Contract\Metadata\StaypointCandidateProviderInterface:
+        alias: MagicSunday\Memories\Adapter\Metadata\DoctrineStaypointCandidateProvider
 
     MagicSunday\Memories\Service\Metadata\StaypointPlaceHeuristic:
         arguments:
-            $candidateProvider: '@MagicSunday\Memories\Service\Metadata\Contract\StaypointCandidateProviderInterface'
+            $candidateProvider: '@MagicSunday\Memories\Contract\Metadata\StaypointCandidateProviderInterface'
             $minSamples: 5
             $minDurationMinutes: 30
             $maxSamples: 750
@@ -288,6 +293,9 @@ services:
     MagicSunday\Memories\Contract\Metadata\FaceDetectionBackendInterface:
         alias: MagicSunday\Memories\Adapter\Metadata\CommandLineFaceDetectionBackend
 
+    MagicSunday\Memories\Contract\Metadata\ImageAdapterFactoryInterface:
+        alias: MagicSunday\Memories\Adapter\Metadata\PreferredImageAdapterFactory
+
     MagicSunday\Memories\Service\Metadata\Quality\MediaQualityAggregator:
         arguments:
             $minResolutionMegapixels: '%memories.score.quality.min_resolution_megapixels%'
@@ -298,20 +306,32 @@ services:
             $clippingLowQualityThreshold: '%memories.score.quality.clipping_threshold%'
             $clippingPenaltyWeight: '%memories.score.quality.clipping_penalty_weight%'
 
-    MagicSunday\Memories\Service\Metadata\VisionSignatureExtractor:
+    MagicSunday\Memories\Adapter\Metadata\FfmpegVideoPosterFrameExtractor:
         arguments:
-            $sampleSize: 320
             $ffmpegBinary: '%memories.video.ffmpeg_path%'
             $ffprobeBinary: '%memories.video.ffprobe_path%'
             $posterFrameSecond: '%memories.video.poster_frame_second%'
+
+    MagicSunday\Memories\Contract\Metadata\VideoPosterFrameExtractorInterface:
+        alias: MagicSunday\Memories\Adapter\Metadata\FfmpegVideoPosterFrameExtractor
+
+    memories.video.face_poster_frames:
+        class: MagicSunday\Memories\Adapter\Metadata\FfmpegVideoPosterFrameExtractor
+        arguments:
+            $ffmpegBinary: '%memories.video.ffmpeg_path%'
+            $ffprobeBinary: '%memories.video.ffprobe_path%'
+            $posterFrameSecond: '%memories.video.poster_frame_second%'
+            $trimBinaryPaths: false
+
+    MagicSunday\Memories\Service\Metadata\VisionSignatureExtractor:
+        arguments:
+            $sampleSize: 320
         tags:
             - { name: 'memories.metadata_extractor', priority: 60 }
 
     MagicSunday\Memories\Service\Metadata\FacePresenceDetector:
         arguments:
-            $ffmpegBinary: '%memories.video.ffmpeg_path%'
-            $ffprobeBinary: '%memories.video.ffprobe_path%'
-            $posterFrameSecond: '%memories.video.poster_frame_second%'
+            $posterFrames: '@memories.video.face_poster_frames'
         tags:
             - { name: 'memories.metadata_extractor', priority: 50 }
 
@@ -333,7 +353,7 @@ services:
         arguments:
             $ffprobePath: '%env(string:FFPROBE_PATH)%'
             $slowMoFpsThreshold: 100.0
-            $telemetry: '@MagicSunday\Memories\Service\Indexing\Support\MediaIngestionTelemetryCollector'
+            $telemetry: '@MagicSunday\Memories\Service\Indexing\MediaIngestionTelemetryCollector'
         tags:
             - { name: 'memories.metadata_extractor', priority: 20 }
 
@@ -342,9 +362,6 @@ services:
             $dctSampleSize: '%memories.hash.dct_sample%'
             $lowFreqSize: '%memories.hash.lowfreq%'
             $phashPrefixLength: '%memories.hash.phash_prefix_length%'
-            $ffmpegBinary: '%memories.video.ffmpeg_path%'
-            $ffprobeBinary: '%memories.video.ffprobe_path%'
-            $posterFrameSecond: '%memories.video.poster_frame_second%'
         tags:
             - { name: 'memories.metadata_extractor', priority: 10 }
 
@@ -442,7 +459,7 @@ services:
 
     MagicSunday\Memories\Service\Indexing\Stage\PostFlushReprocessingStage: ~
 
-    MagicSunday\Memories\Service\Indexing\Support\MediaIngestionTelemetryCollector: ~
+    MagicSunday\Memories\Service\Indexing\MediaIngestionTelemetryCollector: ~
 
     MagicSunday\Memories\Service\Indexing\DefaultMediaIngestionPipeline:
         arguments:
@@ -464,7 +481,7 @@ services:
                 - '@MagicSunday\Memories\Service\Indexing\Stage\PersistenceBatchStage'
                 - '@MagicSunday\Memories\Service\Indexing\Stage\PostFlushReprocessingStage'
             $videoExtensions: '%memories.index.video_ext%'
-            $telemetry: '@MagicSunday\Memories\Service\Indexing\Support\MediaIngestionTelemetryCollector'
+            $telemetry: '@MagicSunday\Memories\Service\Indexing\MediaIngestionTelemetryCollector'
             $logger: '@?Psr\\Log\\LoggerInterface'
 
     MagicSunday\Memories\Service\Indexing\MediaIngestionPipelineInterface:
@@ -611,7 +628,7 @@ services:
         tags:
             - { name: 'memories.cluster_strategy', priority: '%memories.cluster.priority.device_similarity_strategy%' }
 
-    MagicSunday\Memories\Clusterer\Support\LocalTimeHelper:
+    MagicSunday\Memories\Clusterer\Service\LocalTimeHelper:
         arguments:
             $fallbackTimezone: '%memories.cluster.timezone.default%'
 
@@ -624,7 +641,7 @@ services:
         arguments:
             $videoSampler: '@MagicSunday\Memories\Service\Clusterer\Quality\VideoFrameSampler'
 
-    MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator:
+    MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator:
         arguments:
             $qualityBaselineMegapixels: '%memories.score.quality_baseline_megapixels%'
             $estimator: '@MagicSunday\Memories\Service\Clusterer\Quality\DeterministicImageQualityEstimator'
@@ -704,8 +721,11 @@ services:
         tags:
             - { name: 'memories.cluster_strategy', priority: '%memories.cluster.priority.day_album_cluster_strategy%' }
 
-    MagicSunday\Memories\Clusterer\AtHomeWeekendClusterStrategy:
+    memories.cluster_strategy.at_home_weekend:
+        class: MagicSunday\Memories\Clusterer\Service\AtHomeClusterStrategy
         arguments:
+            $algorithm: 'at_home_weekend'
+            $allowedWeekdays: [6, 7]
             $homeLat: '%env(float:MEMORIES_HOME_LAT)%'
             $homeLon: '%env(float:MEMORIES_HOME_LON)%'
             $homeRadiusMeters: 260.0
@@ -716,8 +736,11 @@ services:
         tags:
             - { name: 'memories.cluster_strategy', priority: '%memories.cluster.priority.at_home_weekend_cluster_strategy%' }
 
-    MagicSunday\Memories\Clusterer\AtHomeWeekdayClusterStrategy:
+    memories.cluster_strategy.at_home_weekday:
+        class: MagicSunday\Memories\Clusterer\Service\AtHomeClusterStrategy
         arguments:
+            $algorithm: 'at_home_weekday'
+            $allowedWeekdays: [1, 2, 3, 4, 5]
             $homeLat: '%env(float:MEMORIES_HOME_LAT)%'
             $homeLon: '%env(float:MEMORIES_HOME_LON)%'
             $homeRadiusMeters: 250.0
@@ -742,7 +765,7 @@ services:
             $minPersons: 2
             $minItemsTotal: 4
             $windowDays: 10
-            $personSignatureHelper: '@MagicSunday\Memories\Clusterer\Support\PersonSignatureHelper'
+            $personSignatureHelper: '@MagicSunday\Memories\Model\Clusterer\PersonSignatureHelper'
         tags:
             - { name: 'memories.cluster_strategy', priority: '%memories.cluster.priority.person_cohort_cluster_strategy%' }
 
@@ -925,7 +948,7 @@ services:
     MagicSunday\Memories\Clusterer\Selection\MemberSelectorInterface:
         alias: MagicSunday\Memories\Clusterer\Selection\VacationMemberSelector
 
-    MagicSunday\Memories\Service\Clusterer\Contract\ClusterMemberSelectionServiceInterface:
+    MagicSunday\Memories\Contract\Clusterer\ClusterMemberSelectionServiceInterface:
         alias: MagicSunday\Memories\Service\Clusterer\ClusterMemberSelectionService
 
     MagicSunday\Memories\Clusterer\Service\VacationScoreCalculator:
@@ -967,7 +990,7 @@ services:
 
     MagicSunday\Memories\Clusterer\TransitTravelDayClusterStrategy:
         arguments:
-            $localTimeHelper: '@MagicSunday\Memories\Clusterer\Support\LocalTimeHelper'
+            $localTimeHelper: '@MagicSunday\Memories\Clusterer\Service\LocalTimeHelper'
             $locationHelper: '@MagicSunday\Memories\Utility\LocationHelper'
             $minTravelKm: 70.0
             $minItemsPerDay: 6
@@ -1252,7 +1275,7 @@ services:
 
     MagicSunday\Memories\Service\Clusterer\Scoring\QualityClusterScoreHeuristic:
         arguments:
-            $qualityAggregator: '@MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator'
+            $qualityAggregator: '@MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator'
 
     MagicSunday\Memories\Service\Clusterer\Scoring\PeopleClusterScoreHeuristic:
         arguments:
@@ -1436,7 +1459,7 @@ services:
         arguments:
             $defaultLocale: '%memories.localization.preferred_locale%'
 
-    MagicSunday\Memories\Service\Feed\Contract\FeedExportServiceInterface:
+    MagicSunday\Memories\Contract\Feed\FeedExportServiceInterface:
         alias: MagicSunday\Memories\Service\Feed\HtmlFeedExportService
 
     MagicSunday\Memories\Http\Controller\FeedController:
@@ -1490,6 +1513,6 @@ services:
             $storyTitleBuilder: '@MagicSunday\Memories\Service\Clusterer\Title\StoryTitleBuilder'
 
     # Support
-    MagicSunday\Memories\Support\ClusterEntityToDraftMapper:
+    MagicSunday\Memories\Model\Clusterer\ClusterEntityToDraftMapper:
         arguments:
             $algorithmGroups: '%memories.cluster.consolidate.groups%'

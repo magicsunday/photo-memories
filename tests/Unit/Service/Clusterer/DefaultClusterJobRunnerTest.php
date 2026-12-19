@@ -12,24 +12,20 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Test\Unit\Service\Clusterer;
 
 use ArrayObject;
-use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Query;
-use Doctrine\ORM\QueryBuilder;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface;
 use MagicSunday\Memories\Contract\Clusterer\ClusterPersistenceInterface;
+use MagicSunday\Memories\Contract\Clusterer\HybridClustererInterface;
 use MagicSunday\Memories\Contract\Clusterer\ProgressHandleInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Clusterer\ClusterJobOptions;
-use MagicSunday\Memories\Service\Clusterer\Contract\HybridClustererInterface;
+use MagicSunday\Memories\Model\Clusterer\ClusterJobOptions;
 use MagicSunday\Memories\Service\Clusterer\DefaultClusterJobRunner;
 use MagicSunday\Memories\Service\Clusterer\NullProgressReporter;
 use MagicSunday\Memories\Service\Metadata\MetadataFeatureVersion;
+use MagicSunday\Memories\Test\Support\ClusterJobReadQueryFixtures;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\MockObject\Stub;
 use Traversable;
 
 use function iterator_to_array;
@@ -37,37 +33,16 @@ use function iterator_to_array;
 #[CoversClass(DefaultClusterJobRunner::class)]
 final class DefaultClusterJobRunnerTest extends TestCase
 {
+    use ClusterJobReadQueryFixtures;
+
     #[Test]
     public function runReturnsEarlyWhenNoMedia(): void
     {
-        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $entityManager = $this->createMediaReadEntityManager();
 
-        $countQb    = $this->createQueryBuilderStub(['select', 'from', 'andWhere', 'setParameter', 'getQuery']);
-        $countQuery = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getSingleScalarResult'])
-            ->getMock();
-        $countQuery->expects(self::once())->method('getSingleScalarResult')->willReturn('0');
-        $countQb->method('getQuery')->willReturn($countQuery);
+        [$clusterer, $consolidator] = $this->expectNoClustering();
 
-        $listQb = $this->createQueryBuilderMock(['select', 'from', 'orderBy', 'addOrderBy', 'andWhere', 'setParameter', 'setMaxResults', 'getQuery']);
-        $listQb->expects(self::never())->method('getQuery');
-
-        $entityManager->expects(self::exactly(2))
-            ->method('createQueryBuilder')
-            ->willReturnOnConsecutiveCalls($countQb, $listQb);
-
-        $clusterer = $this->createMock(HybridClustererInterface::class);
-        $clusterer->expects(self::never())->method('countStrategies');
-        $clusterer->expects(self::never())->method('build');
-
-        $consolidator = $this->createMock(ClusterConsolidatorInterface::class);
-        $consolidator->expects(self::never())->method('consolidate');
-
-        $persistence = $this->createMock(ClusterPersistenceInterface::class);
-        $persistence->expects(self::never())->method('deleteAll');
-        $persistence->expects(self::never())->method('persistBatched');
-        $persistence->expects(self::never())->method('persistStreaming');
+        $persistence = $this->expectNoPersistence();
 
         $runner  = new DefaultClusterJobRunner($entityManager, $clusterer, $consolidator, $persistence);
         $options = new ClusterJobOptions(false, null, null, false);
@@ -86,33 +61,13 @@ final class DefaultClusterJobRunnerTest extends TestCase
     #[Test]
     public function runPersistsConsolidatedDrafts(): void
     {
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-
-        $countQb    = $this->createQueryBuilderStub(['select', 'from', 'andWhere', 'setParameter', 'getQuery']);
-        $countQuery = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getSingleScalarResult'])
-            ->getMock();
-        $countQuery->expects(self::once())->method('getSingleScalarResult')->willReturn('2');
-        $countQb->method('getQuery')->willReturn($countQuery);
-
-        $listQb   = $this->createQueryBuilderStub(['select', 'from', 'orderBy', 'addOrderBy', 'andWhere', 'setParameter', 'setMaxResults', 'getQuery']);
         $mediaOne = new Media('one.jpg', 'checksum-one', 1);
         $mediaOne->setFeatureVersion(MetadataFeatureVersion::CURRENT);
 
         $mediaTwo = new Media('two.jpg', 'checksum-two', 1);
         $mediaTwo->setFeatureVersion(MetadataFeatureVersion::CURRENT);
 
-        $listQuery = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['toIterable'])
-            ->getMock();
-        $listQuery->expects(self::once())->method('toIterable')->willReturn([$mediaOne, $mediaTwo]);
-        $listQb->method('getQuery')->willReturn($listQuery);
-
-        $entityManager->expects(self::exactly(2))
-            ->method('createQueryBuilder')
-            ->willReturnOnConsecutiveCalls($countQb, $listQb);
+        $entityManager = $this->createMediaReadEntityManager([$mediaOne, $mediaTwo]);
 
         $drafts = [
             new ClusterDraft('algo-a', [], ['lat' => 0.0, 'lon' => 0.0], [1, 2]),
@@ -205,33 +160,13 @@ final class DefaultClusterJobRunnerTest extends TestCase
     #[Test]
     public function runPerformsDryRunWithoutPersistence(): void
     {
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-
-        $countQb    = $this->createQueryBuilderStub(['select', 'from', 'andWhere', 'setParameter', 'getQuery']);
-        $countQuery = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getSingleScalarResult'])
-            ->getMock();
-        $countQuery->expects(self::once())->method('getSingleScalarResult')->willReturn('2');
-        $countQb->method('getQuery')->willReturn($countQuery);
-
-        $listQb   = $this->createQueryBuilderStub(['select', 'from', 'orderBy', 'addOrderBy', 'andWhere', 'setParameter', 'setMaxResults', 'getQuery']);
         $mediaOne = new Media('dry-one.jpg', 'checksum-dry-one', 1);
         $mediaOne->setFeatureVersion(MetadataFeatureVersion::CURRENT);
 
         $mediaTwo = new Media('dry-two.jpg', 'checksum-dry-two', 1);
         $mediaTwo->setFeatureVersion(MetadataFeatureVersion::CURRENT);
 
-        $listQuery = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['toIterable'])
-            ->getMock();
-        $listQuery->expects(self::once())->method('toIterable')->willReturn([$mediaOne, $mediaTwo]);
-        $listQb->method('getQuery')->willReturn($listQuery);
-
-        $entityManager->expects(self::exactly(2))
-            ->method('createQueryBuilder')
-            ->willReturnOnConsecutiveCalls($countQb, $listQb);
+        $entityManager = $this->createMediaReadEntityManager([$mediaOne, $mediaTwo]);
 
         $drafts = [
             new ClusterDraft('algo-a', [], ['lat' => 0.0, 'lon' => 0.0], [1]),
@@ -264,10 +199,7 @@ final class DefaultClusterJobRunnerTest extends TestCase
                 return $inputDrafts;
             });
 
-        $persistence = $this->createMock(ClusterPersistenceInterface::class);
-        $persistence->expects(self::never())->method('deleteAll');
-        $persistence->expects(self::never())->method('persistBatched');
-        $persistence->expects(self::never())->method('persistStreaming');
+        $persistence = $this->expectNoPersistence();
 
         $runner  = new DefaultClusterJobRunner($entityManager, $clusterer, $consolidator, $persistence);
         $options = new ClusterJobOptions(true, null, null, true);
@@ -286,40 +218,13 @@ final class DefaultClusterJobRunnerTest extends TestCase
     #[Test]
     public function runStopsWhenReplaceAndFeatureVersionIsOutdated(): void
     {
-        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $media = new Media('outdated.jpg', 'checksum-outdated', 1);
 
-        $countQb    = $this->createQueryBuilderStub(['select', 'from', 'andWhere', 'setParameter', 'getQuery']);
-        $countQuery = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getSingleScalarResult'])
-            ->getMock();
-        $countQuery->expects(self::once())->method('getSingleScalarResult')->willReturn('1');
-        $countQb->method('getQuery')->willReturn($countQuery);
+        $entityManager = $this->createMediaReadEntityManager([$media]);
 
-        $listQb    = $this->createQueryBuilderStub(['select', 'from', 'orderBy', 'addOrderBy', 'andWhere', 'setParameter', 'setMaxResults', 'getQuery']);
-        $media     = new Media('outdated.jpg', 'checksum-outdated', 1);
-        $listQuery = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['toIterable'])
-            ->getMock();
-        $listQuery->expects(self::once())->method('toIterable')->willReturn([$media]);
-        $listQb->method('getQuery')->willReturn($listQuery);
+        [$clusterer, $consolidator] = $this->expectNoClustering();
 
-        $entityManager->expects(self::exactly(2))
-            ->method('createQueryBuilder')
-            ->willReturnOnConsecutiveCalls($countQb, $listQb);
-
-        $clusterer = $this->createMock(HybridClustererInterface::class);
-        $clusterer->expects(self::never())->method('countStrategies');
-        $clusterer->expects(self::never())->method('build');
-
-        $consolidator = $this->createMock(ClusterConsolidatorInterface::class);
-        $consolidator->expects(self::never())->method('consolidate');
-
-        $persistence = $this->createMock(ClusterPersistenceInterface::class);
-        $persistence->expects(self::never())->method('deleteAll');
-        $persistence->expects(self::never())->method('persistBatched');
-        $persistence->expects(self::never())->method('persistStreaming');
+        $persistence = $this->expectNoPersistence();
 
         $runner  = new DefaultClusterJobRunner($entityManager, $clusterer, $consolidator, $persistence);
         $options = new ClusterJobOptions(false, null, null, true);
@@ -336,44 +241,27 @@ final class DefaultClusterJobRunnerTest extends TestCase
     }
 
     /**
-     * @param list<non-empty-string> $methods
+     * @return array{HybridClustererInterface, ClusterConsolidatorInterface}
      */
-    private function createQueryBuilderMock(array $methods): QueryBuilder&MockObject
+    private function expectNoClustering(): array
     {
-        $qb = $this->getMockBuilder(QueryBuilder::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods($methods)
-            ->getMock();
+        $clusterer = $this->createMock(HybridClustererInterface::class);
+        $clusterer->expects(self::never())->method('countStrategies');
+        $clusterer->expects(self::never())->method('build');
 
-        foreach ($methods as $method) {
-            if ($method === 'getQuery') {
-                continue;
-            }
+        $consolidator = $this->createMock(ClusterConsolidatorInterface::class);
+        $consolidator->expects(self::never())->method('consolidate');
 
-            $qb->method($method)->willReturnSelf();
-        }
-
-        return $qb;
+        return [$clusterer, $consolidator];
     }
 
-    /**
-     * @param list<non-empty-string> $methods
-     */
-    private function createQueryBuilderStub(array $methods): QueryBuilder&Stub
+    private function expectNoPersistence(): ClusterPersistenceInterface
     {
-        $qb = self::getStubBuilder(QueryBuilder::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods($methods)
-            ->getStub();
+        $persistence = $this->createMock(ClusterPersistenceInterface::class);
+        $persistence->expects(self::never())->method('deleteAll');
+        $persistence->expects(self::never())->method('persistBatched');
+        $persistence->expects(self::never())->method('persistStreaming');
 
-        foreach ($methods as $method) {
-            if ($method === 'getQuery') {
-                continue;
-            }
-
-            $qb->method($method)->willReturnSelf();
-        }
-
-        return $qb;
+        return $persistence;
     }
 }

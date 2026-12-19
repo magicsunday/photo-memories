@@ -15,18 +15,20 @@ use ArrayIterator;
 use DateTimeImmutable;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Command\MemoriesCurateCommand;
-use MagicSunday\Memories\Service\Clusterer\ClusterJobOptions;
-use MagicSunday\Memories\Service\Clusterer\ClusterJobResult;
-use MagicSunday\Memories\Service\Clusterer\ClusterJobTelemetry;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterJobRunnerInterface;
+use MagicSunday\Memories\Contract\Clusterer\ClusterJobRunnerInterface;
+use MagicSunday\Memories\Contract\Feed\FeedExportServiceInterface;
+use MagicSunday\Memories\Enum\Feed\FeedExportStage;
+use MagicSunday\Memories\Model\Clusterer\ClusterJobOptions;
+use MagicSunday\Memories\Model\Clusterer\ClusterJobResult;
+use MagicSunday\Memories\Model\Clusterer\ClusterJobTelemetry;
+use MagicSunday\Memories\Model\Feed\FeedExportRequest;
+use MagicSunday\Memories\Model\Feed\FeedExportResult;
 use MagicSunday\Memories\Service\Explainability\ClusterModelCardWriter;
-use MagicSunday\Memories\Service\Feed\Contract\FeedExportServiceInterface;
-use MagicSunday\Memories\Service\Feed\FeedExportRequest;
-use MagicSunday\Memories\Service\Feed\FeedExportResult;
-use MagicSunday\Memories\Service\Feed\FeedExportStage;
 use MagicSunday\Memories\Service\Indexing\MediaFileLocatorInterface;
 use MagicSunday\Memories\Service\Indexing\MediaIngestionPipelineInterface;
 use MagicSunday\Memories\Service\Metadata\MetadataQaReportCollector;
+use MagicSunday\Memories\Test\Support\CreatesCurateCommandFixtures;
+use MagicSunday\Memories\Test\Support\ExpectsNoMediaIngestion;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -38,6 +40,10 @@ use Symfony\Component\Console\Tester\CommandTester;
 #[CoversClass(MemoriesCurateCommand::class)]
 final class MemoriesCurateCommandTest extends TestCase
 {
+    use ExpectsNoMediaIngestion;
+
+    use CreatesCurateCommandFixtures;
+
     private const array CLUSTER_GROUP_MAP = [
         'vacation'       => 'travel_and_places',
         'year_in_review' => 'time_and_basics',
@@ -297,12 +303,7 @@ final class MemoriesCurateCommandTest extends TestCase
     #[Test]
     public function itResolvesFriendlyTypeAliases(): void
     {
-        $locator = $this->createMock(MediaFileLocatorInterface::class);
-        $locator->expects(self::never())->method('locate');
-
-        $pipeline = $this->createMock(MediaIngestionPipelineInterface::class);
-        $pipeline->expects(self::never())->method('process');
-        $pipeline->expects(self::never())->method('finalize');
+        [$locator, $pipeline] = $this->expectNoMediaIngestion();
 
         $qaCollector = new MetadataQaReportCollector();
         $writer      = $this->createModelCardWriter();
@@ -433,46 +434,8 @@ final class MemoriesCurateCommandTest extends TestCase
         return __DIR__;
     }
 
-    private function createModelCardWriter(): ClusterModelCardWriter
-    {
-        $directory = sys_get_temp_dir() . '/memories-modelcards-' . uniqid('', true);
-
-        return new ClusterModelCardWriter($directory);
-    }
-
     private function createCommand(): MemoriesCurateCommand
     {
-        $locator  = self::createStub(MediaFileLocatorInterface::class);
-        $pipeline = self::createStub(MediaIngestionPipelineInterface::class);
-        $qa       = new MetadataQaReportCollector();
-        $runner   = self::createStub(ClusterJobRunnerInterface::class);
-        $runner->method('run')->willReturn(new ClusterJobResult(0, 0, 0, 0, 0, 0, false, null, []));
-        $export = self::createStub(FeedExportServiceInterface::class);
-        $export->method('export')->willReturn(new FeedExportResult(
-            'out',
-            'images',
-            null,
-            0,
-            0,
-            0,
-            FeedExportStage::Curated,
-            [
-                FeedExportStage::Raw->value     => 0,
-                FeedExportStage::Merged->value  => 0,
-                FeedExportStage::Curated->value => 0,
-            ],
-        ));
-
-        return new MemoriesCurateCommand(
-            $locator,
-            $pipeline,
-            $qa,
-            $runner,
-            $export,
-            $this->createModelCardWriter(),
-            self::CLUSTER_GROUP_MAP,
-            self::CLUSTER_GROUP_ALIAS_MAP,
-            $this->getExistingMediaPath(),
-        );
+        return $this->createCurateCommandFixture(self::CLUSTER_GROUP_MAP, self::CLUSTER_GROUP_ALIAS_MAP, $this->getExistingMediaPath());
     }
 }

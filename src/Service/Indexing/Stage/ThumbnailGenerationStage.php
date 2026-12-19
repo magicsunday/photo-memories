@@ -13,10 +13,10 @@ namespace MagicSunday\Memories\Service\Indexing\Stage;
 
 use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Indexing\IndexLogHelper;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Service\Thumbnail\ThumbnailServiceInterface;
 use MagicSunday\Memories\Support\IndexLogEntry;
-use MagicSunday\Memories\Support\IndexLogHelper;
 use Throwable;
 
 use function sprintf;

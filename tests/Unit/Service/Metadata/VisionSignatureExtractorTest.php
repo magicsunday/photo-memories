@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Service\Metadata;
 
+use MagicSunday\Memories\Adapter\Metadata\FfmpegVideoPosterFrameExtractor;
+use MagicSunday\Memories\Adapter\Metadata\PreferredImageAdapterFactory;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Metadata\Quality\MediaQualityAggregator;
 use MagicSunday\Memories\Service\Metadata\VisionSignatureExtractor;
@@ -41,7 +43,7 @@ final class VisionSignatureExtractorTest extends TestCase
     #[Test]
     public function motionBlurScorePrefersSharpPatterns(): void
     {
-        $extractor = new VisionSignatureExtractor(new MediaQualityAggregator(), 32);
+        $extractor = new VisionSignatureExtractor(new PreferredImageAdapterFactory(), new FfmpegVideoPosterFrameExtractor(), new MediaQualityAggregator(), 32);
 
         $reflection = new ReflectionClass($extractor);
         $method     = $reflection->getMethod('motionBlurScore');
@@ -75,7 +77,7 @@ final class VisionSignatureExtractorTest extends TestCase
                 size: (int) filesize($imagePath),
             );
 
-            $extractor = new VisionSignatureExtractor(new MediaQualityAggregator(), 16);
+            $extractor = new VisionSignatureExtractor(new PreferredImageAdapterFactory(), new FfmpegVideoPosterFrameExtractor(), new MediaQualityAggregator(), 16);
             $extractor->extract($imagePath, $media);
 
             self::assertSame(2400, $media->getWidth());
@@ -103,7 +105,7 @@ final class VisionSignatureExtractorTest extends TestCase
                 size: (int) filesize($imagePath),
             );
 
-            $extractor = new VisionSignatureExtractor(new MediaQualityAggregator(), 16);
+            $extractor = new VisionSignatureExtractor(new PreferredImageAdapterFactory(), new FfmpegVideoPosterFrameExtractor(), new MediaQualityAggregator(), 16);
             $extractor->extract($imagePath, $media);
 
             self::assertTrue($media->isPortrait());
@@ -131,7 +133,7 @@ final class VisionSignatureExtractorTest extends TestCase
                 size: (int) filesize($imagePath),
             );
 
-            $extractor = new VisionSignatureExtractor(new MediaQualityAggregator(), 16);
+            $extractor = new VisionSignatureExtractor(new PreferredImageAdapterFactory(), new FfmpegVideoPosterFrameExtractor(), new MediaQualityAggregator(), 16);
             $extractor->extract($imagePath, $media);
 
             self::assertNotNull($media->getQualityClipping());
@@ -179,11 +181,10 @@ final class VisionSignatureExtractorTest extends TestCase
             );
 
             $extractor = new VisionSignatureExtractor(
+                new PreferredImageAdapterFactory(),
+                new FfmpegVideoPosterFrameExtractor($ffmpeg, $ffprobe, 1.0),
                 new MediaQualityAggregator(),
                 16,
-                $ffmpeg,
-                $ffprobe,
-                1.0,
             );
 
             $extractor->extract($videoPath, $media);

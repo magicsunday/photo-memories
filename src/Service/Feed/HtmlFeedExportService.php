@@ -14,12 +14,16 @@ namespace MagicSunday\Memories\Service\Feed;
 use DateTimeImmutable;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface;
+use MagicSunday\Memories\Contract\Feed\FeedExportServiceInterface;
 use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
 use MagicSunday\Memories\Contract\RecentClusterLookupInterface;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Enum\Feed\FeedExportStage;
 use MagicSunday\Memories\Feed\MemoryFeedItem;
-use MagicSunday\Memories\Service\Feed\Contract\FeedExportServiceInterface;
-use MagicSunday\Memories\Support\ClusterEntityToDraftMapper;
+use MagicSunday\Memories\Model\Clusterer\ClusterEntityToDraftMapper;
+use MagicSunday\Memories\Model\Feed\FeedExportRequest;
+use MagicSunday\Memories\Model\Feed\FeedExportResult;
+use MagicSunday\Memories\Support\FeedMemberIdNormalizer;
 use RuntimeException;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -38,7 +42,6 @@ use function is_dir;
 use function is_file;
 use function is_float;
 use function is_int;
-use function is_numeric;
 use function is_string;
 use function mkdir;
 use function number_format;
@@ -606,7 +609,7 @@ final readonly class HtmlFeedExportService implements FeedExportServiceInterface
             }
         }
 
-        $ordered = $this->normaliseMemberIdList($memberQuality['ordered'] ?? null);
+        $ordered = FeedMemberIdNormalizer::ordered($memberQuality['ordered'] ?? null);
 
         if ($ordered === []) {
             return false;
@@ -639,48 +642,6 @@ final readonly class HtmlFeedExportService implements FeedExportServiceInterface
     }
 
     /**
-     * @param array<array-key, mixed>|null $values
-     *
-     * @return list<int>
-     */
-    private function normaliseMemberIdList(?array $values): array
-    {
-        if (!is_array($values)) {
-            return [];
-        }
-
-        $result = [];
-        $seen   = [];
-
-        foreach ($values as $value) {
-            $id = null;
-
-            if (is_int($value)) {
-                $id = $value;
-            } elseif (is_string($value) && is_numeric($value)) {
-                $id = (int) $value;
-            }
-
-            if ($id === null) {
-                continue;
-            }
-
-            if ($id <= 0) {
-                continue;
-            }
-
-            if (isset($seen[$id])) {
-                continue;
-            }
-
-            $result[]  = $id;
-            $seen[$id] = true;
-        }
-
-        return $result;
-    }
-
-    /**
      * @param array<string, mixed> $memberQuality
      */
     private function resolveOverlayMinimum(array $memberQuality): int
@@ -694,7 +655,7 @@ final readonly class HtmlFeedExportService implements FeedExportServiceInterface
 
             if (is_array($profile)) {
                 $value = $profile['minimum_total'] ?? null;
-                $min   = $this->normalisePositiveInt($value);
+                $min   = FeedMemberIdNormalizer::positiveInt($value);
 
                 if ($min !== null) {
                     $minimum = max($minimum, $min);
@@ -705,7 +666,7 @@ final readonly class HtmlFeedExportService implements FeedExportServiceInterface
 
             if (is_array($counts)) {
                 $value = $counts['curated'] ?? null;
-                $min   = $this->normalisePositiveInt($value);
+                $min   = FeedMemberIdNormalizer::positiveInt($value);
 
                 if ($min !== null) {
                     $minimum = max($minimum, $min);
@@ -714,23 +675,6 @@ final readonly class HtmlFeedExportService implements FeedExportServiceInterface
         }
 
         return $minimum;
-    }
-
-    private function normalisePositiveInt(mixed $value): ?int
-    {
-        if (is_int($value) && $value > 0) {
-            return $value;
-        }
-
-        if (is_string($value) && is_numeric($value)) {
-            $candidate = (int) $value;
-
-            if ($candidate > 0) {
-                return $candidate;
-            }
-        }
-
-        return null;
     }
 
     private function copyOrLinkThumbnail(string $source, string $targetPath, bool $useSymlink): int

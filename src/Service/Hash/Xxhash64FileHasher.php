@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Hash;
 
-use MagicSunday\Memories\Service\Hash\Contract\FastHashGeneratorInterface;
+use MagicSunday\Memories\Contract\Hash\FastHashGeneratorInterface;
 
 use function hash_file;
 

@@ -13,15 +13,7 @@ namespace MagicSunday\Memories\Test\Unit\Command;
 
 use MagicSunday\Memories\Command\MemoriesCurateCommand;
 use MagicSunday\Memories\Command\MemoriesCurateVacationCommand;
-use MagicSunday\Memories\Service\Clusterer\ClusterJobResult;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterJobRunnerInterface;
-use MagicSunday\Memories\Service\Explainability\ClusterModelCardWriter;
-use MagicSunday\Memories\Service\Feed\Contract\FeedExportServiceInterface;
-use MagicSunday\Memories\Service\Feed\FeedExportResult;
-use MagicSunday\Memories\Service\Feed\FeedExportStage;
-use MagicSunday\Memories\Service\Indexing\MediaFileLocatorInterface;
-use MagicSunday\Memories\Service\Indexing\MediaIngestionPipelineInterface;
-use MagicSunday\Memories\Service\Metadata\MetadataQaReportCollector;
+use MagicSunday\Memories\Test\Support\CreatesCurateCommandFixtures;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -30,12 +22,11 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
-use function sys_get_temp_dir;
-use function uniqid;
-
 #[CoversClass(MemoriesCurateVacationCommand::class)]
 final class MemoriesCurateVacationCommandTest extends TestCase
 {
+    use CreatesCurateCommandFixtures;
+
     private const array CLUSTER_GROUP_MAP = [
         'vacation'       => 'travel_and_places',
         'year_in_review' => 'time_and_basics',
@@ -104,45 +95,7 @@ final class MemoriesCurateVacationCommandTest extends TestCase
 
     private function createCurateCommand(): MemoriesCurateCommand
     {
-        $locator     = self::createStub(MediaFileLocatorInterface::class);
-        $pipeline    = self::createStub(MediaIngestionPipelineInterface::class);
-        $qaCollector = new MetadataQaReportCollector();
-        $runner      = self::createStub(ClusterJobRunnerInterface::class);
-        $runner->method('run')->willReturn(new ClusterJobResult(0, 0, 0, 0, 0, 0, false, null, []));
-        $export = self::createStub(FeedExportServiceInterface::class);
-        $export->method('export')->willReturn(new FeedExportResult(
-            'out',
-            'images',
-            null,
-            0,
-            0,
-            0,
-            FeedExportStage::Curated,
-            [
-                FeedExportStage::Raw->value     => 0,
-                FeedExportStage::Merged->value  => 0,
-                FeedExportStage::Curated->value => 0,
-            ],
-        ));
-
-        return new MemoriesCurateCommand(
-            $locator,
-            $pipeline,
-            $qaCollector,
-            $runner,
-            $export,
-            $this->createModelCardWriter(),
-            self::CLUSTER_GROUP_MAP,
-            self::CLUSTER_GROUP_ALIAS_MAP,
-            $this->getExistingMediaPath(),
-        );
-    }
-
-    private function createModelCardWriter(): ClusterModelCardWriter
-    {
-        $directory = sys_get_temp_dir() . '/memories-modelcards-' . uniqid('', true);
-
-        return new ClusterModelCardWriter($directory);
+        return $this->createCurateCommandFixture(self::CLUSTER_GROUP_MAP, self::CLUSTER_GROUP_ALIAS_MAP, $this->getExistingMediaPath());
     }
 
     private function getExistingMediaPath(): string

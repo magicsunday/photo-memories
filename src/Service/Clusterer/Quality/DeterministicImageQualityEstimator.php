@@ -11,7 +11,10 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Clusterer\Quality;
 
+use MagicSunday\Memories\Contract\Clusterer\ImageQualityEstimatorInterface;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Clusterer\ImageQualityRawMetrics;
+use MagicSunday\Memories\Model\Clusterer\ImageQualityScore;
 
 use function abs;
 use function file_get_contents;

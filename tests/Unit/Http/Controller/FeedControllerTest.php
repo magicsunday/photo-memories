@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Http\Controller;
 
+use Closure;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use MagicSunday\Memories\Entity\Enum\TimeSource;
@@ -20,6 +21,7 @@ use MagicSunday\Memories\Http\Controller\FeedController;
 use MagicSunday\Memories\Http\Request;
 use MagicSunday\Memories\Http\Response\BinaryFileResponse;
 use MagicSunday\Memories\Http\Response\JsonResponse;
+use MagicSunday\Memories\Model\Clusterer\ClusterEntityToDraftMapper;
 use MagicSunday\Memories\Repository\ClusterRepository;
 use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Feed\AlgorithmLabelProvider;
@@ -36,14 +38,15 @@ use MagicSunday\Memories\Service\Metadata\Exif\Processor\DateTimeExifMetadataPro
 use MagicSunday\Memories\Service\Slideshow\SlideshowVideoManagerInterface;
 use MagicSunday\Memories\Service\Slideshow\SlideshowVideoStatus;
 use MagicSunday\Memories\Service\Thumbnail\ThumbnailServiceInterface;
-use MagicSunday\Memories\Support\ClusterEntityToDraftMapper;
 use MagicSunday\Memories\Test\Support\EntityIdAssignmentTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
 use Stringable;
 
+use function array_replace;
 use function file_put_contents;
 use function json_decode;
 use function json_encode;
@@ -65,11 +68,7 @@ final class FeedControllerTest extends TestCase
 
     public function testFeedAppliesScoreFilterAndBuildsMeta(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $mapper = new ClusterEntityToDraftMapper([]);
 
@@ -100,18 +99,13 @@ final class FeedControllerTest extends TestCase
             ),
         ];
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn($items);
+        $feedBuilder = $this->expectFeedItems($items);
 
         $thumbnailResolver = new ThumbnailPathResolver();
         $mediaRepo         = $this->createMock(MediaRepository::class);
         $thumbnailService  = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = self::createStub(EntityManagerInterface::class);
+        $slideshowManager  = self::unavailableSlideshowManager();
+        $entityManager     = self::createStub(EntityManagerInterface::class);
 
         $mediaOne   = new Media('/media/1.jpg', 'checksum-1', 100);
         $mediaTwo   = new Media('/media/2.jpg', 'checksum-2', 110);
@@ -140,10 +134,7 @@ final class FeedControllerTest extends TestCase
         $mediaThree->setTimeSource(TimeSource::EXIF);
         $mediaThree->setTzId('UTC');
 
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([1, 2, 3], false)
-            ->willReturn([$mediaOne, $mediaTwo, $mediaThree]);
+        $this->expectMediaLookup($mediaRepo, [1, 2, 3], [$mediaOne, $mediaTwo, $mediaThree]);
 
         [$controller, $storagePath] = $this->createControllerWithDependencies(
             $feedBuilder,
@@ -200,11 +191,7 @@ final class FeedControllerTest extends TestCase
 
     public function testFeedHandlesNumericClusterContextFields(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $mapper = new ClusterEntityToDraftMapper([]);
 
@@ -232,18 +219,13 @@ final class FeedControllerTest extends TestCase
             ),
         ];
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn($items);
+        $feedBuilder = $this->expectFeedItems($items);
 
         $thumbnailResolver = new ThumbnailPathResolver();
         $mediaRepo         = $this->createMock(MediaRepository::class);
         $thumbnailService  = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = self::createStub(EntityManagerInterface::class);
+        $slideshowManager  = self::unavailableSlideshowManager();
+        $entityManager     = self::createStub(EntityManagerInterface::class);
 
         $mediaOne = new Media('/media/1.jpg', 'checksum-1', 100);
         $mediaTwo = new Media('/media/2.jpg', 'checksum-2', 110);
@@ -261,10 +243,7 @@ final class FeedControllerTest extends TestCase
         $mediaTwo->setTimeSource(TimeSource::EXIF);
         $mediaTwo->setTzId('UTC');
 
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([1, 2], false)
-            ->willReturn([$mediaOne, $mediaTwo]);
+        $this->expectMediaLookup($mediaRepo, [1, 2], [$mediaOne, $mediaTwo]);
 
         [$controller, $storagePath] = $this->createControllerWithDependencies(
             $feedBuilder,
@@ -308,11 +287,7 @@ final class FeedControllerTest extends TestCase
 
     public function testFeedSwapsDimensionsForRotatedMedia(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $mapper = new ClusterEntityToDraftMapper([]);
 
@@ -331,18 +306,13 @@ final class FeedControllerTest extends TestCase
             ),
         ];
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn($items);
+        $feedBuilder = $this->expectFeedItems($items);
 
         $thumbnailResolver = new ThumbnailPathResolver();
         $mediaRepo         = $this->createMock(MediaRepository::class);
         $thumbnailService  = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = self::createStub(EntityManagerInterface::class);
+        $slideshowManager  = self::unavailableSlideshowManager();
+        $entityManager     = self::createStub(EntityManagerInterface::class);
 
         $media = $this->createMedia(5, '/media/5.jpg', '2024-02-01T09:30:00+00:00');
         $media->setWidth(4032);
@@ -350,10 +320,7 @@ final class FeedControllerTest extends TestCase
         $media->setOrientation(6);
         $media->setNeedsRotation(false);
 
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([5], false)
-            ->willReturn([$media]);
+        $this->expectMediaLookup($mediaRepo, [5], [$media]);
 
         [$controller, $storagePath] = $this->createControllerWithDependencies(
             $feedBuilder,
@@ -393,11 +360,7 @@ final class FeedControllerTest extends TestCase
 
     public function testFeedAppliesCursorForLazyLoading(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $mapper = new ClusterEntityToDraftMapper([]);
 
@@ -440,11 +403,7 @@ final class FeedControllerTest extends TestCase
             ),
         ];
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn($items);
+        $feedBuilder = $this->expectFeedItems($items);
 
         $thumbnailResolver = new ThumbnailPathResolver();
         $mediaRepo         = self::createStub(MediaRepository::class);
@@ -455,26 +414,11 @@ final class FeedControllerTest extends TestCase
             12 => $this->createMedia(12, '/media/12.jpg', '2023-12-15T15:45:00+00:00'),
         ];
 
-        $mediaRepo->method('findByIds')
-            ->willReturnCallback(
-                static function (array $ids, bool $onlyVideos = false) use ($mediaMap): array {
-                    $result = [];
-
-                    /** @var list<int> $ids */
-                    foreach ($ids as $id) {
-                        if (isset($mediaMap[$id])) {
-                            $result[] = $mediaMap[$id];
-                        }
-                    }
-
-                    return $result;
-                }
-            );
+        $mediaRepo->method('findByIds')->willReturnCallback(self::mediaLookupById($mediaMap));
 
         $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = self::createStub(EntityManagerInterface::class);
+        $slideshowManager = self::unavailableSlideshowManager();
+        $entityManager    = self::createStub(EntityManagerInterface::class);
 
         [$controller, $storagePath] = $this->createControllerWithDependencies(
             $feedBuilder,
@@ -507,11 +451,7 @@ final class FeedControllerTest extends TestCase
 
     public function testSpaBootstrapBuildsComponents(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $mapper = new ClusterEntityToDraftMapper([]);
 
@@ -542,11 +482,7 @@ final class FeedControllerTest extends TestCase
             ),
         ];
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn($items);
+        $feedBuilder = $this->expectFeedItems($items);
 
         $thumbnailResolver = new ThumbnailPathResolver();
         $mediaRepo         = self::createStub(MediaRepository::class);
@@ -557,26 +493,11 @@ final class FeedControllerTest extends TestCase
             23 => $this->createMedia(23, '/media/23.jpg', '2023-11-11T23:15:00+00:00'),
         ];
 
-        $mediaRepo->method('findByIds')
-            ->willReturnCallback(
-                static function (array $ids, bool $onlyVideos = false) use ($mediaMap): array {
-                    $result = [];
-
-                    /** @var list<int> $ids */
-                    foreach ($ids as $id) {
-                        if (isset($mediaMap[$id])) {
-                            $result[] = $mediaMap[$id];
-                        }
-                    }
-
-                    return $result;
-                }
-            );
+        $mediaRepo->method('findByIds')->willReturnCallback(self::mediaLookupById($mediaMap));
 
         $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = self::createStub(EntityManagerInterface::class);
+        $slideshowManager = self::unavailableSlideshowManager();
+        $entityManager    = self::createStub(EntityManagerInterface::class);
 
         $spaGestures = [
             'feed'         => ['refresh' => 'pull-down'],
@@ -621,23 +542,25 @@ final class FeedControllerTest extends TestCase
         self::assertSame(200, $response->getStatusCode());
         $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
+        self::assertIsArray($payload);
         self::assertArrayHasKey('components', $payload);
         $components = $payload['components'];
+        self::assertIsArray($components);
 
-        self::assertArrayHasKey('fuerDich', $components);
+        self::assertTrue(array_key_exists('fuerDich', $components));
         self::assertCount(2, $components['fuerDich']['items']);
         self::assertSame($spaAnimations['feed'], $components['fuerDich']['animationen']);
 
-        self::assertArrayHasKey('timeline', $components);
+        self::assertTrue(array_key_exists('timeline', $components));
         self::assertNotEmpty($components['timeline']['gruppen']);
         self::assertSame($spaGestures['timeline'], $components['timeline']['gesten']);
 
-        self::assertArrayHasKey('storyViewer', $components);
+        self::assertTrue(array_key_exists('storyViewer', $components));
         self::assertNotEmpty($components['storyViewer']['stories']);
         self::assertSame(3500, $components['storyViewer']['animationen']['bildMs']);
         self::assertSame(180, $components['storyViewer']['animationen']['overlay_ms']);
 
-        self::assertArrayHasKey('offline', $components);
+        self::assertTrue(array_key_exists('offline', $components));
         self::assertSame('/app/sw.js', $components['offline']['serviceWorker']['pfad']);
         self::assertSame($spaOffline['precache'], $components['offline']['serviceWorker']['precache']);
         self::assertSame($spaGestures, $components['offline']['gesten']);
@@ -661,42 +584,30 @@ final class FeedControllerTest extends TestCase
 
         $this->assignEntityId($media, 42);
 
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn([
-                new MemoryFeedItem(
-                    algorithm: 'exif_offset',
-                    title: 'Offset aufgenommen',
-                    subtitle: 'Lokale Zeit gebunden',
-                    coverMediaId: 42,
-                    memberIds: [42],
-                    score: 1.0,
-                    params: [
-                        'group'      => 'metadata',
-                        'time_range' => ['from' => 1_700_000_000, 'to' => 1_700_000_100],
-                    ],
-                ),
-            ]);
+        $feedBuilder = $this->expectFeedItems([
+            new MemoryFeedItem(
+                algorithm: 'exif_offset',
+                title: 'Offset aufgenommen',
+                subtitle: 'Lokale Zeit gebunden',
+                coverMediaId: 42,
+                memberIds: [42],
+                score: 1.0,
+                params: [
+                    'group'      => 'metadata',
+                    'time_range' => ['from' => 1_700_000_000, 'to' => 1_700_000_100],
+                ],
+            ),
+        ]);
 
         $mediaRepo = $this->createMock(MediaRepository::class);
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([42], false)
-            ->willReturn([$media]);
+        $this->expectMediaLookup($mediaRepo, [42], [$media]);
 
         $thumbnailResolver = new ThumbnailPathResolver();
         $thumbnailService  = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = self::createStub(EntityManagerInterface::class);
+        $slideshowManager  = self::unavailableSlideshowManager();
+        $entityManager     = self::createStub(EntityManagerInterface::class);
 
         [$controller, $storagePath] = $this->createControllerWithDependencies(
             $feedBuilder,
@@ -734,11 +645,7 @@ final class FeedControllerTest extends TestCase
 
     public function testFeedSupportsFieldSelection(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $items = [
             new MemoryFeedItem(
@@ -755,11 +662,7 @@ final class FeedControllerTest extends TestCase
             ),
         ];
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn($items);
+        $feedBuilder = $this->expectFeedItems($items);
 
         $thumbnailResolver = new ThumbnailPathResolver();
         $mediaRepo         = $this->createMock(MediaRepository::class);
@@ -771,10 +674,7 @@ final class FeedControllerTest extends TestCase
             ['label' => 'Park', 'score' => 0.9],
         ]);
 
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([7, 8], false)
-            ->willReturn([$mediaSeven]);
+        $this->expectMediaLookup($mediaRepo, [7, 8], [$mediaSeven]);
 
         $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
         $slideshowManager = $this->createMock(SlideshowVideoManagerInterface::class);
@@ -821,11 +721,7 @@ final class FeedControllerTest extends TestCase
 
     public function testFeedItemReturnsCompleteGallery(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $members = range(1, 10);
         $item    = new MemoryFeedItem(
@@ -841,11 +737,7 @@ final class FeedControllerTest extends TestCase
             ],
         );
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn([$item]);
+        $feedBuilder = $this->expectFeedItems([$item]);
 
         $thumbnailResolver = new ThumbnailPathResolver();
         $mediaRepo         = $this->createMock(MediaRepository::class);
@@ -862,9 +754,8 @@ final class FeedControllerTest extends TestCase
             });
 
         $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = self::createStub(EntityManagerInterface::class);
+        $slideshowManager = self::unavailableSlideshowManager();
+        $entityManager    = self::createStub(EntityManagerInterface::class);
 
         [$controller, $storagePath] = $this->createControllerWithDependencies(
             $feedBuilder,
@@ -900,36 +791,11 @@ final class FeedControllerTest extends TestCase
 
     public function testFeedItemReturnsNotFoundForUnknownIdentifier(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn([]);
+        $feedBuilder = $this->expectFeedItems([]);
 
-        $thumbnailResolver = new ThumbnailPathResolver();
-        $mediaRepo         = $this->createMock(MediaRepository::class);
-        $mediaRepo->expects(self::never())->method('findByIds');
-
-        $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager = self::createStub(SlideshowVideoManagerInterface::class);
-        $entityManager    = self::createStub(EntityManagerInterface::class);
-
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            new ClusterEntityToDraftMapper([]),
-            $thumbnailResolver,
-            $mediaRepo,
-            $thumbnailService,
-            $slideshowManager,
-            $entityManager,
-        );
+        [$controller, $storagePath] = $this->createFeedControllerWithoutMediaLookup($feedBuilder, $clusterRepo);
 
         $unknownId = hash('sha1', 'holiday_event|1,2,3');
         $request   = Request::create('/api/feed/' . $unknownId, 'GET');
@@ -952,9 +818,8 @@ final class FeedControllerTest extends TestCase
         $thumbnailResolver = new ThumbnailPathResolver();
         $mediaRepo         = self::createStub(MediaRepository::class);
         $thumbnailService  = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = self::createStub(EntityManagerInterface::class);
+        $slideshowManager  = self::unavailableSlideshowManager();
+        $entityManager     = self::createStub(EntityManagerInterface::class);
 
         [$controller, $storagePath] = $this->createControllerWithDependencies(
             $feedBuilder,
@@ -979,11 +844,7 @@ final class FeedControllerTest extends TestCase
 
     public function testTriggerSlideshowQueuesJobAndReturnsStatus(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $item = new MemoryFeedItem(
             algorithm: 'holiday_event',
@@ -998,11 +859,7 @@ final class FeedControllerTest extends TestCase
             ],
         );
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn([$item]);
+        $feedBuilder = $this->expectFeedItems([$item]);
 
         $thumbnailResolver = new ThumbnailPathResolver();
         $mediaRepo         = $this->createMock(MediaRepository::class);
@@ -1013,10 +870,7 @@ final class FeedControllerTest extends TestCase
         $mediaOne = $this->createMedia(1, '/media/1.jpg', '2024-01-01T10:00:00+00:00');
         $mediaTwo = $this->createMedia(2, '/media/2.jpg', '2024-01-02T11:00:00+00:00');
 
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([1, 2], false)
-            ->willReturn([$mediaOne, $mediaTwo]);
+        $this->expectMediaLookup($mediaRepo, [1, 2], [$mediaOne, $mediaTwo]);
 
         $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(3.5));
         $expectedMap = [1 => $mediaOne, 2 => $mediaTwo];
@@ -1061,11 +915,7 @@ final class FeedControllerTest extends TestCase
 
     public function testTriggerSlideshowSupportsDryRunParameter(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $item = new MemoryFeedItem(
             algorithm: 'holiday_event',
@@ -1077,20 +927,13 @@ final class FeedControllerTest extends TestCase
             params: [],
         );
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn([$item]);
+        $feedBuilder = $this->expectFeedItems([$item]);
 
         $mediaOne = $this->createMedia(1, '/media/1.jpg', '2024-01-01T10:00:00+00:00');
         $mediaTwo = $this->createMedia(2, '/media/2.jpg', '2024-01-02T11:00:00+00:00');
 
         $mediaRepo = $this->createMock(MediaRepository::class);
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([1, 2, 3], false)
-            ->willReturn([$mediaOne, $mediaTwo]);
+        $this->expectMediaLookup($mediaRepo, [1, 2, 3], [$mediaOne, $mediaTwo]);
 
         $slideshowManager = $this->createMock(SlideshowVideoManagerInterface::class);
         $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(3.5));
@@ -1131,11 +974,7 @@ final class FeedControllerTest extends TestCase
 
     public function testFeedBuildsVisibilityFilterFromPreferences(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $feedBuilder = $this->createMock(FeedBuilderInterface::class);
         $feedBuilder->expects(self::once())
@@ -1155,45 +994,14 @@ final class FeedControllerTest extends TestCase
             )
             ->willReturn([]);
 
-        $thumbnailResolver = new ThumbnailPathResolver();
-        $mediaRepo         = $this->createMock(MediaRepository::class);
-        $mediaRepo->expects(self::never())->method('findByIds');
-        $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager = self::createStub(SlideshowVideoManagerInterface::class);
-        $entityManager    = self::createStub(EntityManagerInterface::class);
+        [$controller, $storagePath] = $this->createFeedControllerWithoutMediaLookup($feedBuilder, $clusterRepo);
 
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            new ClusterEntityToDraftMapper([]),
-            $thumbnailResolver,
-            $mediaRepo,
-            $thumbnailService,
-            $slideshowManager,
-            $entityManager,
-        );
-
-        $preferences = [
-            'users' => [
-                'standard' => [
-                    'profiles' => [
-                        'default' => [
-                            'favourites'         => [],
-                            'hidden_algorithms'  => [],
-                            'blocked_algorithms' => [],
-                            'hidden_persons'     => ['person-42'],
-                            'hidden_pets'        => ['pet-7'],
-                            'hidden_places'      => ['Berlin'],
-                            'hidden_dates'       => ['2024-01-05'],
-                            'favourite_persons'  => [],
-                            'favourite_places'   => [],
-                        ],
-                    ],
-                ],
-            ],
-        ];
-
-        file_put_contents($storagePath, json_encode($preferences, JSON_THROW_ON_ERROR));
+        self::writeDefaultProfile($storagePath, [
+            'hidden_persons' => ['person-42'],
+            'hidden_pets'    => ['pet-7'],
+            'hidden_places'  => ['Berlin'],
+            'hidden_dates'   => ['2024-01-05'],
+        ]);
 
         $request  = Request::create('/api/feed', 'GET');
         $response = $controller->feed($request);
@@ -1207,11 +1015,7 @@ final class FeedControllerTest extends TestCase
 
     public function testFeedAppliesHiddenAlgorithmPenaltyTelemetry(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $item = new MemoryFeedItem(
             algorithm: 'holiday_event',
@@ -1226,11 +1030,7 @@ final class FeedControllerTest extends TestCase
             ],
         );
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn([$item]);
+        $feedBuilder = $this->expectFeedItems([$item]);
 
         $thumbnailResolver = new ThumbnailPathResolver();
         $mediaRepo         = $this->createMock(MediaRepository::class);
@@ -1238,15 +1038,11 @@ final class FeedControllerTest extends TestCase
         $mediaOne = $this->createMedia(1, '/media/1.jpg', '2024-01-01T10:00:00+00:00');
         $mediaTwo = $this->createMedia(2, '/media/2.jpg', '2024-01-02T11:00:00+00:00');
 
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([1, 2], false)
-            ->willReturn([$mediaOne, $mediaTwo]);
+        $this->expectMediaLookup($mediaRepo, [1, 2], [$mediaOne, $mediaTwo]);
 
         $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = self::createStub(EntityManagerInterface::class);
+        $slideshowManager = self::unavailableSlideshowManager();
+        $entityManager    = self::createStub(EntityManagerInterface::class);
 
         [$controller, $storagePath] = $this->createControllerWithDependencies(
             $feedBuilder,
@@ -1259,27 +1055,9 @@ final class FeedControllerTest extends TestCase
             $entityManager,
         );
 
-        $preferences = [
-            'users' => [
-                'standard' => [
-                    'profiles' => [
-                        'default' => [
-                            'favourites'         => [],
-                            'hidden_algorithms'  => ['holiday_event'],
-                            'blocked_algorithms' => [],
-                            'hidden_persons'     => [],
-                            'hidden_pets'        => [],
-                            'hidden_places'      => [],
-                            'hidden_dates'       => [],
-                            'favourite_persons'  => [],
-                            'favourite_places'   => [],
-                        ],
-                    ],
-                ],
-            ],
-        ];
-
-        file_put_contents($storagePath, json_encode($preferences, JSON_THROW_ON_ERROR));
+        self::writeDefaultProfile($storagePath, [
+            'hidden_algorithms' => ['holiday_event'],
+        ]);
 
         $request  = Request::create('/api/feed', 'GET');
         $response = $controller->feed($request);
@@ -1312,11 +1090,7 @@ final class FeedControllerTest extends TestCase
 
     public function testFeedRanksOptedOutAlgorithmsAfterPenalty(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $penalisedItem = new MemoryFeedItem(
             algorithm: 'holiday_event',
@@ -1344,14 +1118,10 @@ final class FeedControllerTest extends TestCase
             ],
         );
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn([
-                $penalisedItem,
-                $preferredItem,
-            ]);
+        $feedBuilder = $this->expectFeedItems([
+            $penalisedItem,
+            $preferredItem,
+        ]);
 
         $thumbnailResolver = new ThumbnailPathResolver();
 
@@ -1361,24 +1131,11 @@ final class FeedControllerTest extends TestCase
             20 => $this->createMedia(20, '/media/20.jpg', '2024-02-02T12:00:00+00:00'),
         ];
 
-        $mediaRepo->method('findByIds')
-            ->willReturnCallback(static function (array $ids) use ($mediaById): array {
-                $result = [];
-
-                /** @var list<int> $ids */
-                foreach ($ids as $id) {
-                    if (isset($mediaById[$id])) {
-                        $result[] = $mediaById[$id];
-                    }
-                }
-
-                return $result;
-            });
+        $mediaRepo->method('findByIds')->willReturnCallback(self::mediaLookupById($mediaById));
 
         $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = self::createStub(EntityManagerInterface::class);
+        $slideshowManager = self::unavailableSlideshowManager();
+        $entityManager    = self::createStub(EntityManagerInterface::class);
 
         [$controller, $storagePath] = $this->createControllerWithDependencies(
             $feedBuilder,
@@ -1391,27 +1148,9 @@ final class FeedControllerTest extends TestCase
             $entityManager,
         );
 
-        $preferences = [
-            'users' => [
-                'standard' => [
-                    'profiles' => [
-                        'default' => [
-                            'favourites'         => [],
-                            'hidden_algorithms'  => ['holiday_event'],
-                            'blocked_algorithms' => [],
-                            'hidden_persons'     => [],
-                            'hidden_pets'        => [],
-                            'hidden_places'      => [],
-                            'hidden_dates'       => [],
-                            'favourite_persons'  => [],
-                            'favourite_places'   => [],
-                        ],
-                    ],
-                ],
-            ],
-        ];
-
-        file_put_contents($storagePath, json_encode($preferences, JSON_THROW_ON_ERROR));
+        self::writeDefaultProfile($storagePath, [
+            'hidden_algorithms' => ['holiday_event'],
+        ]);
 
         $request  = Request::create('/api/feed', 'GET');
         $response = $controller->feed($request);
@@ -1432,11 +1171,7 @@ final class FeedControllerTest extends TestCase
 
     public function testFeedSkipsBlockedAlgorithmsFromPreferences(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $item = new MemoryFeedItem(
             algorithm: 'holiday_event',
@@ -1451,52 +1186,13 @@ final class FeedControllerTest extends TestCase
             ],
         );
 
-        $feedBuilder = $this->createMock(FeedBuilderInterface::class);
-        $feedBuilder->expects(self::once())
-            ->method('build')
-            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
-            ->willReturn([$item]);
+        $feedBuilder = $this->expectFeedItems([$item]);
 
-        $thumbnailResolver = new ThumbnailPathResolver();
-        $mediaRepo         = $this->createMock(MediaRepository::class);
-        $mediaRepo->expects(self::never())->method('findByIds');
+        [$controller, $storagePath] = $this->createFeedControllerWithoutMediaLookup($feedBuilder, $clusterRepo);
 
-        $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager = self::createStub(SlideshowVideoManagerInterface::class);
-        $entityManager    = self::createStub(EntityManagerInterface::class);
-
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            new ClusterEntityToDraftMapper([]),
-            $thumbnailResolver,
-            $mediaRepo,
-            $thumbnailService,
-            $slideshowManager,
-            $entityManager,
-        );
-
-        $preferences = [
-            'users' => [
-                'standard' => [
-                    'profiles' => [
-                        'default' => [
-                            'favourites'         => [],
-                            'hidden_algorithms'  => [],
-                            'blocked_algorithms' => ['holiday_event'],
-                            'hidden_persons'     => [],
-                            'hidden_pets'        => [],
-                            'hidden_places'      => [],
-                            'hidden_dates'       => [],
-                            'favourite_persons'  => [],
-                            'favourite_places'   => [],
-                        ],
-                    ],
-                ],
-            ],
-        ];
-
-        file_put_contents($storagePath, json_encode($preferences, JSON_THROW_ON_ERROR));
+        self::writeDefaultProfile($storagePath, [
+            'blocked_algorithms' => ['holiday_event'],
+        ]);
 
         $request  = Request::create('/api/feed', 'GET');
         $response = $controller->feed($request);
@@ -1518,11 +1214,7 @@ final class FeedControllerTest extends TestCase
 
     public function testTriggerSlideshowReturnsNotFoundWhenItemIsUnknown(): void
     {
-        $clusterRepo = $this->createMock(ClusterRepository::class);
-        $clusterRepo->expects(self::once())
-            ->method('findLatest')
-            ->with(96)
-            ->willReturn([]);
+        $clusterRepo = $this->expectEmptyClusterFeed(96);
 
         $item = new MemoryFeedItem(
             algorithm: 'holiday_event',
@@ -1549,10 +1241,7 @@ final class FeedControllerTest extends TestCase
         $slideshowManager  = $this->createMock(SlideshowVideoManagerInterface::class);
         $entityManager     = self::createStub(EntityManagerInterface::class);
 
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([3, 4], false)
-            ->willReturn([]);
+        $this->expectMediaLookup($mediaRepo, [3, 4], []);
 
         $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(3.5));
         $slideshowManager->expects(self::never())->method('ensureForItem');
@@ -1581,15 +1270,10 @@ final class FeedControllerTest extends TestCase
 
     public function testThumbnailDeliversBinaryResponse(): void
     {
-        $feedBuilder       = self::createStub(FeedBuilderInterface::class);
-        $clusterRepo       = self::createStub(ClusterRepository::class);
-        $mapper            = new ClusterEntityToDraftMapper([]);
-        $thumbnailResolver = new ThumbnailPathResolver();
-        $mediaRepo         = $this->createMock(MediaRepository::class);
-        $thumbnailService  = $this->createMock(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $mediaRepo        = $this->createMock(MediaRepository::class);
+        $thumbnailService = $this->createMock(ThumbnailServiceInterface::class);
+        $slideshowManager = self::unavailableSlideshowManager();
+        $entityManager    = $this->createMock(EntityManagerInterface::class);
 
         $tempFile = tempnam(sys_get_temp_dir(), 'thumb');
         self::assertIsString($tempFile);
@@ -1600,24 +1284,12 @@ final class FeedControllerTest extends TestCase
 
         $this->assignEntityId($media, 99);
 
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([99], false)
-            ->willReturn([$media]);
+        $this->expectMediaLookup($mediaRepo, [99], [$media]);
 
         $thumbnailService->expects(self::never())->method('generateAll');
         $entityManager->expects(self::never())->method('flush');
 
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            $mapper,
-            $thumbnailResolver,
-            $mediaRepo,
-            $thumbnailService,
-            $slideshowManager,
-            $entityManager,
-        );
+        [$controller, $storagePath] = $this->createThumbnailController($mediaRepo, $thumbnailService, $slideshowManager, $entityManager);
 
         $request  = Request::create('/api/media/99/thumbnail');
         $response = $controller->thumbnail($request, 99);
@@ -1632,31 +1304,14 @@ final class FeedControllerTest extends TestCase
 
     public function testThumbnailReturnsNotFoundWhenMediaMissing(): void
     {
-        $feedBuilder       = self::createStub(FeedBuilderInterface::class);
-        $clusterRepo       = self::createStub(ClusterRepository::class);
-        $mapper            = new ClusterEntityToDraftMapper([]);
-        $thumbnailResolver = new ThumbnailPathResolver();
-        $mediaRepo         = $this->createMock(MediaRepository::class);
-        $thumbnailService  = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = self::createStub(EntityManagerInterface::class);
+        $mediaRepo        = $this->createMock(MediaRepository::class);
+        $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
+        $slideshowManager = self::unavailableSlideshowManager();
+        $entityManager    = self::createStub(EntityManagerInterface::class);
 
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([123], false)
-            ->willReturn([]);
+        $this->expectMediaLookup($mediaRepo, [123], []);
 
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            $mapper,
-            $thumbnailResolver,
-            $mediaRepo,
-            $thumbnailService,
-            $slideshowManager,
-            $entityManager,
-        );
+        [$controller, $storagePath] = $this->createThumbnailController($mediaRepo, $thumbnailService, $slideshowManager, $entityManager);
 
         $request  = Request::create('/api/media/123/thumbnail');
         $response = $controller->thumbnail($request, 123);
@@ -1671,15 +1326,10 @@ final class FeedControllerTest extends TestCase
 
     public function testThumbnailGeneratesMissingThumbnailWhenAbsent(): void
     {
-        $feedBuilder       = self::createStub(FeedBuilderInterface::class);
-        $clusterRepo       = self::createStub(ClusterRepository::class);
-        $mapper            = new ClusterEntityToDraftMapper([]);
-        $thumbnailResolver = new ThumbnailPathResolver();
-        $mediaRepo         = $this->createMock(MediaRepository::class);
-        $thumbnailService  = $this->createMock(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $mediaRepo        = $this->createMock(MediaRepository::class);
+        $thumbnailService = $this->createMock(ThumbnailServiceInterface::class);
+        $slideshowManager = self::unavailableSlideshowManager();
+        $entityManager    = $this->createMock(EntityManagerInterface::class);
 
         $original  = tempnam(sys_get_temp_dir(), 'orig');
         $generated = tempnam(sys_get_temp_dir(), 'gen');
@@ -1691,28 +1341,15 @@ final class FeedControllerTest extends TestCase
         $media = new Media($original, 'checksum-123', 10);
         $this->assignEntityId($media, 12);
 
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([12], false)
-            ->willReturn([$media]);
-
-        $thumbnailService->expects(self::once())
-            ->method('generateAll')
-            ->with($original, $media)
-            ->willReturn([320 => $generated]);
-
-        $entityManager->expects(self::once())
-            ->method('flush');
-
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            $mapper,
-            $thumbnailResolver,
+        [$controller, $storagePath] = $this->createControllerForThumbnailRegeneration(
             $mediaRepo,
             $thumbnailService,
             $slideshowManager,
             $entityManager,
+            12,
+            $media,
+            $original,
+            $generated,
         );
 
         $request  = Request::create('/api/media/12/thumbnail', 'GET', ['breite' => '320']);
@@ -1728,15 +1365,10 @@ final class FeedControllerTest extends TestCase
 
     public function testThumbnailRegeneratesWhenMetadataIsStale(): void
     {
-        $feedBuilder       = self::createStub(FeedBuilderInterface::class);
-        $clusterRepo       = self::createStub(ClusterRepository::class);
-        $mapper            = new ClusterEntityToDraftMapper([]);
-        $thumbnailResolver = new ThumbnailPathResolver();
-        $mediaRepo         = $this->createMock(MediaRepository::class);
-        $thumbnailService  = $this->createMock(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::createStub(SlideshowVideoManagerInterface::class);
-        $slideshowManager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-        $entityManager = $this->createMock(EntityManagerInterface::class);
+        $mediaRepo        = $this->createMock(MediaRepository::class);
+        $thumbnailService = $this->createMock(ThumbnailServiceInterface::class);
+        $slideshowManager = self::unavailableSlideshowManager();
+        $entityManager    = $this->createMock(EntityManagerInterface::class);
 
         $original  = tempnam(sys_get_temp_dir(), 'orig');
         $generated = tempnam(sys_get_temp_dir(), 'regen');
@@ -1749,28 +1381,15 @@ final class FeedControllerTest extends TestCase
         $media->setThumbnails([320 => $original . '-missing.jpg']);
         $this->assignEntityId($media, 44);
 
-        $mediaRepo->expects(self::once())
-            ->method('findByIds')
-            ->with([44], false)
-            ->willReturn([$media]);
-
-        $thumbnailService->expects(self::once())
-            ->method('generateAll')
-            ->with($original, $media)
-            ->willReturn([320 => $generated]);
-
-        $entityManager->expects(self::once())
-            ->method('flush');
-
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            $mapper,
-            $thumbnailResolver,
+        [$controller, $storagePath] = $this->createControllerForThumbnailRegeneration(
             $mediaRepo,
             $thumbnailService,
             $slideshowManager,
             $entityManager,
+            44,
+            $media,
+            $original,
+            $generated,
         );
 
         $request  = Request::create('/api/media/44/thumbnail', 'GET', ['breite' => '320']);
@@ -1873,6 +1492,167 @@ final class FeedControllerTest extends TestCase
         );
 
         return [$controller, $storagePath];
+    }
+
+    /**
+     * @param list<MemoryFeedItem> $items
+     */
+    private function expectFeedItems(array $items): FeedBuilderInterface
+    {
+        $builder = $this->createMock(FeedBuilderInterface::class);
+        $builder->expects(self::once())
+            ->method('build')
+            ->with([], self::anything(), self::isNull(), self::isInstanceOf(FeedUserPreferences::class))
+            ->willReturn($items);
+
+        return $builder;
+    }
+
+    /**
+     * @param list<int>   $ids
+     * @param list<Media> $media
+     */
+    private function expectMediaLookup(MediaRepository&MockObject $repository, array $ids, array $media): void
+    {
+        $repository->expects(self::once())
+            ->method('findByIds')
+            ->with($ids, false)
+            ->willReturn($media);
+    }
+
+    /**
+     * @return array{FeedController, string}
+     */
+    private function createThumbnailController(
+        MediaRepository $mediaRepo,
+        ThumbnailServiceInterface $thumbnailService,
+        SlideshowVideoManagerInterface $slideshowManager,
+        EntityManagerInterface $entityManager,
+    ): array {
+        return $this->createControllerWithDependencies(
+            self::createStub(FeedBuilderInterface::class),
+            self::createStub(ClusterRepository::class),
+            new ClusterEntityToDraftMapper([]),
+            new ThumbnailPathResolver(),
+            $mediaRepo,
+            $thumbnailService,
+            $slideshowManager,
+            $entityManager,
+        );
+    }
+
+    /**
+     * @return array{FeedController, string}
+     */
+    private function createFeedControllerWithoutMediaLookup(
+        FeedBuilderInterface $feedBuilder,
+        ClusterRepository $clusterRepo,
+    ): array {
+        $mediaRepo = $this->createMock(MediaRepository::class);
+        $mediaRepo->expects(self::never())->method('findByIds');
+
+        return $this->createControllerWithDependencies(
+            $feedBuilder,
+            $clusterRepo,
+            new ClusterEntityToDraftMapper([]),
+            new ThumbnailPathResolver(),
+            $mediaRepo,
+            self::createStub(ThumbnailServiceInterface::class),
+            self::createStub(SlideshowVideoManagerInterface::class),
+            self::createStub(EntityManagerInterface::class),
+        );
+    }
+
+    /**
+     * @param array<int, Media> $mediaById
+     *
+     * @return Closure(list<int>): list<Media>
+     */
+    private static function mediaLookupById(array $mediaById): Closure
+    {
+        return static function (array $ids) use ($mediaById): array {
+            $result = [];
+
+            foreach ($ids as $id) {
+                if (isset($mediaById[$id])) {
+                    $result[] = $mediaById[$id];
+                }
+            }
+
+            return $result;
+        };
+    }
+
+    /**
+     * @return array{FeedController, string}
+     */
+    private function createControllerForThumbnailRegeneration(
+        MediaRepository&MockObject $mediaRepo,
+        ThumbnailServiceInterface&MockObject $thumbnailService,
+        SlideshowVideoManagerInterface $slideshowManager,
+        EntityManagerInterface&MockObject $entityManager,
+        int $id,
+        Media $media,
+        string $original,
+        string $generated,
+    ): array {
+        $this->expectMediaLookup($mediaRepo, [$id], [$media]);
+
+        $thumbnailService->expects(self::once())
+            ->method('generateAll')
+            ->with($original, $media)
+            ->willReturn([320 => $generated]);
+
+        $entityManager->expects(self::once())->method('flush');
+
+        return $this->createThumbnailController($mediaRepo, $thumbnailService, $slideshowManager, $entityManager);
+    }
+
+    private static function unavailableSlideshowManager(): SlideshowVideoManagerInterface
+    {
+        $manager = self::createStub(SlideshowVideoManagerInterface::class);
+        $manager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
+
+        return $manager;
+    }
+
+    private function expectEmptyClusterFeed(int $limit): ClusterRepository
+    {
+        $repository = $this->createMock(ClusterRepository::class);
+        $repository->expects(self::once())
+            ->method('findLatest')
+            ->with($limit)
+            ->willReturn([]);
+
+        return $repository;
+    }
+
+    /**
+     * @param array<string, list<string>> $overrides
+     */
+    private static function writeDefaultProfile(string $storagePath, array $overrides): void
+    {
+        $profile = [
+            'favourites'         => [],
+            'hidden_algorithms'  => [],
+            'blocked_algorithms' => [],
+            'hidden_persons'     => [],
+            'hidden_pets'        => [],
+            'hidden_places'      => [],
+            'hidden_dates'       => [],
+            'favourite_persons'  => [],
+            'favourite_places'   => [],
+        ];
+
+        $preferences = [
+            'users' => [
+                'standard' => [
+                    'profiles' => ['default' => array_replace($profile, $overrides)],
+                ],
+            ],
+        ];
+
+        file_put_contents($storagePath, json_encode($preferences, JSON_THROW_ON_ERROR));
     }
 
     private function createMedia(int $id, string $path, string $takenAt): Media

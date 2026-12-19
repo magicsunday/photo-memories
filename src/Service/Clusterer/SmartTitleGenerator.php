@@ -17,6 +17,7 @@ use MagicSunday\Memories\Service\Clusterer\Title\RouteSummarizer;
 use MagicSunday\Memories\Service\Clusterer\Title\RouteSummary;
 use MagicSunday\Memories\Service\Clusterer\Title\StoryTitleBuilder;
 use MagicSunday\Memories\Service\Clusterer\Title\TitleTemplateProvider;
+use MagicSunday\Memories\Support\StoryTitleText;
 
 use function array_filter;
 use function array_map;
@@ -178,7 +179,7 @@ final readonly class SmartTitleGenerator implements TitleGeneratorInterface
         $params['start_date'] ??= $this->dateFormatter->formatDate($timeRange['from'] ?? null, $locale);
         $params['end_date']   ??= $this->dateFormatter->formatDate($timeRange['to'] ?? null, $locale);
 
-        $locationLabel = $this->resolvePrimaryLocationLabel($params);
+        $locationLabel = StoryTitleText::resolvePrimaryLocationLabel($params);
 
         if ($locationLabel !== '') {
             $params['primary_location_label'] = $locationLabel;
@@ -253,69 +254,21 @@ final readonly class SmartTitleGenerator implements TitleGeneratorInterface
         $dateRange      = is_string($dateRangeParam) ? $dateRangeParam : '';
 
         if ($algorithm === 'significant_place') {
-            $params['subtitle_special'] = $this->joinParts(['Lieblingsort', $locationLabel, $dateRange]);
+            $params['subtitle_special'] = StoryTitleText::joinParts(['Lieblingsort', $locationLabel, $dateRange]);
         }
 
         if ($algorithm === 'first_visit_place') {
-            $params['subtitle_special'] = $this->joinParts(['Erster Besuch', $locationLabel, $dateRange]);
+            $params['subtitle_special'] = StoryTitleText::joinParts(['Erster Besuch', $locationLabel, $dateRange]);
         }
 
         if ($algorithm === 'nightlife_event') {
-            $params['subtitle_special'] = $this->joinParts(['Nachtleben', $locationLabel, $dateRange]);
+            $params['subtitle_special'] = StoryTitleText::joinParts(['Nachtleben', $locationLabel, $dateRange]);
         }
 
         if ($algorithm === 'golden_hour') {
-            $params['subtitle_special'] = $this->joinParts(['Warmes Licht', $dateRange]);
+            $params['subtitle_special'] = StoryTitleText::joinParts(['Warmes Licht', $dateRange]);
         }
 
         return $params;
-    }
-
-    /**
-     * @param array<string, int|float|string|bool|array<mixed>|null> $params
-     */
-    private function resolvePrimaryLocationLabel(array $params): string
-    {
-        $candidates = [
-            $params['place_city'] ?? null,
-            $params['place'] ?? null,
-            $params['primaryStaypointCity'] ?? null,
-            $params['place_region'] ?? null,
-            $params['primaryStaypointRegion'] ?? null,
-            $params['place_country'] ?? null,
-            $params['primaryStaypointCountry'] ?? null,
-        ];
-
-        foreach ($candidates as $candidate) {
-            if (!is_string($candidate)) {
-                continue;
-            }
-
-            $trimmed = trim($candidate);
-
-            if ($trimmed !== '') {
-                return $trimmed;
-            }
-        }
-
-        return '';
-    }
-
-    /**
-     * @param list<string> $parts
-     */
-    private function joinParts(array $parts, string $separator = ' • '): string
-    {
-        $filtered = [];
-
-        foreach ($parts as $part) {
-            $trimmed = trim($part);
-
-            if ($trimmed !== '') {
-                $filtered[] = $trimmed;
-            }
-        }
-
-        return implode($separator, $filtered);
     }
 }

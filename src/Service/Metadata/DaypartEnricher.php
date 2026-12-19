@@ -12,15 +12,15 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata;
 
 use DateTimeImmutable;
+use MagicSunday\Memories\Contract\Metadata\CaptureTimeResolverInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Support\CaptureTimeResolver;
 
 /**
  * Class DaypartEnricher.
  */
 final readonly class DaypartEnricher implements SingleMetadataExtractorInterface
 {
-    public function __construct(private CaptureTimeResolver $captureTimeResolver)
+    public function __construct(private CaptureTimeResolverInterface $captureTimeResolver)
     {
     }
 

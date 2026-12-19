@@ -11,22 +11,19 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Metadata;
 
-use ImagickException;
 use InvalidArgumentException;
+use MagicSunday\Memories\Contract\Metadata\ImageAdapterFactoryInterface;
 use MagicSunday\Memories\Contract\Metadata\ImageAdapterInterface;
+use MagicSunday\Memories\Contract\Metadata\VideoPosterFrameExtractorInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Metadata\Quality\MediaQualityAggregator;
-use MagicSunday\Memories\Service\Metadata\Support\GdImageAdapter;
-use MagicSunday\Memories\Service\Metadata\Support\GdImageToolsTrait;
-use MagicSunday\Memories\Service\Metadata\Support\ImagickImageAdapter;
-use MagicSunday\Memories\Service\Metadata\Support\VideoPosterFrameTrait;
 use MagicSunday\Memories\Support\FeatureFlagProviderInterface;
+use MagicSunday\Memories\Support\ImageSampling;
+use MagicSunday\Memories\Support\MimeType;
 
 use function array_fill;
-use function array_map;
 use function cos;
 use function count;
-use function imagecolorat;
 use function in_array;
 use function is_file;
 use function is_string;
@@ -36,8 +33,6 @@ use function min;
 use function round;
 use function sin;
 use function sqrt;
-use function str_starts_with;
-use function trim;
 
 /**
  * Computes simple vision quality features from a downscaled grayscale matrix.
@@ -45,59 +40,21 @@ use function trim;
  */
 final readonly class VisionSignatureExtractor implements SingleMetadataExtractorInterface
 {
-    use GdImageToolsTrait;
-    use VideoPosterFrameTrait;
-
-    private string $ffmpegBinary;
-
-    private string $ffprobeBinary;
-
     public function __construct(
+        private ImageAdapterFactoryInterface $imageAdapters,
+        private VideoPosterFrameExtractorInterface $posterFrames,
         private MediaQualityAggregator $qualityAggregator,
         private int $sampleSize = 96, // square downsample for analysis
-        string $ffmpegBinary = 'ffmpeg',
-        string $ffprobeBinary = 'ffprobe',
-        private float $posterFrameSecond = 1.0,
         private ?FeatureFlagProviderInterface $featureFlags = null,
     ) {
         if ($this->sampleSize < 16) {
             throw new InvalidArgumentException('sampleSize must be >= 16');
         }
-
-        if ($this->posterFrameSecond < 0.0) {
-            throw new InvalidArgumentException('posterFrameSecond must be >= 0');
-        }
-
-        $normalizedFfmpeg  = trim($ffmpegBinary);
-        $normalizedFfprobe = trim($ffprobeBinary);
-
-        if ($normalizedFfmpeg === '') {
-            $normalizedFfmpeg = 'ffmpeg';
-        }
-
-        if ($normalizedFfprobe === '') {
-            $normalizedFfprobe = 'ffprobe';
-        }
-
-        $this->ffmpegBinary  = $normalizedFfmpeg;
-        $this->ffprobeBinary = $normalizedFfprobe;
     }
 
     public function supports(string $filepath, Media $media): bool
     {
-        $mime = $media->getMime();
-
-        if (is_string($mime)) {
-            if (str_starts_with($mime, 'image/')) {
-                return true;
-            }
-
-            if (str_starts_with($mime, 'video/')) {
-                return true;
-            }
-        }
-
-        return $media->isVideo();
+        return MimeType::isImageOrVideo($media->getMime()) || $media->isVideo();
     }
 
     public function extract(string $filepath, Media $media): Media
@@ -109,8 +66,8 @@ final readonly class VisionSignatureExtractor implements SingleMetadataExtractor
         $sourcePath = $filepath;
         $posterPath = null;
 
-        if ($this->isVideoMedia($media)) {
-            $posterPath = $this->createPosterFrame($filepath);
+        if ($media->isVideo() || MimeType::isVideo($media->getMime())) {
+            $posterPath = $this->posterFrames->createPosterFrame($filepath);
 
             if ($posterPath === null) {
                 return $media;
@@ -118,7 +75,7 @@ final readonly class VisionSignatureExtractor implements SingleMetadataExtractor
 
             $sourcePath = $posterPath;
         } else {
-            $resolved = $this->resolveImageSource($media);
+            $resolved = ImageSampling::resolveSource($media->getThumbnails(), $media->getPath());
 
             if (is_string($resolved)) {
                 $sourcePath = $resolved;
@@ -126,13 +83,13 @@ final readonly class VisionSignatureExtractor implements SingleMetadataExtractor
         }
 
         if (!is_file($sourcePath)) {
-            $this->cleanupPosterFrame($posterPath);
+            $this->posterFrames->cleanupPosterFrame($posterPath);
 
             return $media;
         }
 
         try {
-            $adapter = $this->createImageAdapter($sourcePath);
+            $adapter = $this->imageAdapters->open($sourcePath);
 
             if (!$adapter instanceof ImageAdapterInterface) {
                 return $media;
@@ -161,8 +118,8 @@ final readonly class VisionSignatureExtractor implements SingleMetadataExtractor
                 }
             }
 
-            $rgbMatrix     = $this->rgbMatrixFromAdapter($adapter, $this->sampleSize, $this->sampleSize);
-            $lumaMatrix    = $this->lumaMatrixFromRgb($rgbMatrix);
+            $rgbMatrix     = $adapter->sampleRgb($this->sampleSize, $this->sampleSize);
+            $lumaMatrix    = ImageSampling::lumaMatrixFromRgb($rgbMatrix);
             $clippingShare = $this->saturationClipping($rgbMatrix);
             $adapter->destroy();
 
@@ -190,7 +147,7 @@ final readonly class VisionSignatureExtractor implements SingleMetadataExtractor
 
             return $media;
         } finally {
-            $this->cleanupPosterFrame($posterPath);
+            $this->posterFrames->cleanupPosterFrame($posterPath);
         }
     }
 
@@ -213,89 +170,6 @@ final readonly class VisionSignatureExtractor implements SingleMetadataExtractor
         $isPanorama = $width > $height && ((float) $width / (float) $height) >= 2.4;
 
         return [$isPortrait, $isPanorama];
-    }
-
-    /**
-     * @param ImageAdapterInterface $adapter
-     * @param int                   $w
-     * @param int                   $h
-     *
-     * @return array<int, array<int, array{0: float, 1: float, 2: float}>>
-     *
-     * @throws ImagickException
-     */
-    private function rgbMatrixFromAdapter(ImageAdapterInterface $adapter, int $w, int $h): array
-    {
-        if ($adapter instanceof ImagickImageAdapter) {
-            $rgb = $adapter->exportRgbBytes($w, $h);
-            $out = [];
-            $idx = 0;
-
-            for ($y = 0; $y < $h; ++$y) {
-                $row = [];
-
-                for ($x = 0; $x < $w; ++$x) {
-                    $row[] = [
-                        (float) $rgb[$idx++],
-                        (float) $rgb[$idx++],
-                        (float) $rgb[$idx++],
-                    ];
-                }
-
-                $out[] = $row;
-            }
-
-            return $out;
-        }
-
-        $resized = $adapter->resize($w, $h);
-        $out     = [];
-
-        for ($y = 0; $y < $h; ++$y) {
-            $row = [];
-
-            for ($x = 0; $x < $w; ++$x) {
-                if ($resized instanceof GdImageAdapter) {
-                    $color = imagecolorat($resized->getNative(), $x, $y);
-                    $r     = (float) (($color >> 16) & 0xFF);
-                    $g     = (float) (($color >> 8) & 0xFF);
-                    $b     = (float) ($color & 0xFF);
-                } else {
-                    $l = $resized->getLuma($x, $y);
-                    $r = $l;
-                    $g = $l;
-                    $b = $l;
-                }
-
-                $row[] = [$r, $g, $b];
-            }
-
-            $out[] = $row;
-        }
-
-        $resized->destroy();
-
-        return $out;
-    }
-
-    /**
-     * @param array<int, array<int, array{0: float, 1: float, 2: float}>> $rgbMatrix
-     *
-     * @return array<int, array<int, float>>
-     */
-    private function lumaMatrixFromRgb(array $rgbMatrix): array
-    {
-        return array_map(
-            static fn (array $row): array => array_map(
-                static function (array $pixel): float {
-                    [$r, $g, $b] = $pixel;
-
-                    return 0.299 * $r + 0.587 * $g + 0.114 * $b;
-                },
-                $row,
-            ),
-            $rgbMatrix,
-        );
     }
 
     /**
@@ -560,10 +434,6 @@ final readonly class VisionSignatureExtractor implements SingleMetadataExtractor
         }
 
         $ratio = $highEnergy / $totalEnergy;
-
-        if ($ratio < 0.0) {
-            return 0.0;
-        }
 
         if ($ratio > 1.0) {
             return 1.0;
