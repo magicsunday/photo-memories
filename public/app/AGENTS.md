@@ -4,7 +4,7 @@
 - UI must align with the netresearch branding palette and typography defined in the global house rules.
 
 ## Setup & env
-- Install dependencies with `npm install` (Node 20+). Use `npm run dev` for live reload during development.
+- Install dependencies with `npm install` (Node 26). Use `npm run dev` for live reload during development.
 - Environment variables can be exposed via Vite (`import.meta.env`). Document any new variables in `docs/` and ensure server-side counterparts exist if required.
 
 ## Build & tests

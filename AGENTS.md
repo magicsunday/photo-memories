@@ -14,7 +14,7 @@
 
 ## Setup & env
 - Use PHP ≥8.5 with required extensions (`dom`, `exif`, `fileinfo`, `pdo`, `pdo_mysql`). Run `composer install` to pull dependencies into `vendor/`.
-- Node 20+ is recommended for Vite/Playwright tooling; install npm packages before running web targets.
+- Node 26 is recommended for Vite/Playwright tooling; install npm packages before running web targets.
 - Load project environment via direnv: `direnv allow` (see `.envrc`). Runtime configuration lives in `.env[.local]` and `config/parameters.yaml`.
 - Clear Symfony caches (e.g., delete `var/cache/DependencyContainer.php`) if service wiring changes.
 

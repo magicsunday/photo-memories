@@ -18,6 +18,7 @@ use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Feed\MemoryFeedItem;
 use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Clusterer\TitleGeneratorInterface;
+use MagicSunday\Memories\Support\FeedMemberIdNormalizer;
 use Stringable;
 
 use function array_filter;
@@ -920,7 +921,7 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
             return null;
         }
 
-        $ordered = $this->normaliseMemberIdList($memberQuality['ordered'] ?? null);
+        $ordered = FeedMemberIdNormalizer::ordered($memberQuality['ordered'] ?? null);
 
         if ($ordered === []) {
             return null;
@@ -971,48 +972,6 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
     }
 
     /**
-     * @param array<array-key, mixed>|null $values
-     *
-     * @return list<int>
-     */
-    private function normaliseMemberIdList(?array $values): array
-    {
-        if (!is_array($values)) {
-            return [];
-        }
-
-        $result = [];
-        $seen   = [];
-
-        foreach ($values as $value) {
-            $id = null;
-
-            if (is_int($value)) {
-                $id = $value;
-            } elseif (is_string($value) && is_numeric($value)) {
-                $id = (int) $value;
-            }
-
-            if ($id === null) {
-                continue;
-            }
-
-            if ($id <= 0) {
-                continue;
-            }
-
-            if (isset($seen[$id])) {
-                continue;
-            }
-
-            $result[]  = $id;
-            $seen[$id] = true;
-        }
-
-        return $result;
-    }
-
-    /**
      * @param array<string, mixed> $memberQuality
      */
     private function resolveOverlayMinimum(array $memberQuality): int
@@ -1027,7 +986,7 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
 
             if (is_array($policyDetails)) {
                 $value = $policyDetails['minimum_total'] ?? null;
-                $min   = $this->normalisePositiveInt($value);
+                $min   = FeedMemberIdNormalizer::positiveInt($value);
 
                 if ($min !== null) {
                     $policyMinimum = $min;
@@ -1042,7 +1001,7 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
 
             if (is_array($policy)) {
                 $value = $policy['minimum_total'] ?? null;
-                $min   = $this->normalisePositiveInt($value);
+                $min   = FeedMemberIdNormalizer::positiveInt($value);
 
                 if ($min !== null) {
                     $policyMinimum = max($policyMinimum ?? 0, $min);
@@ -1059,7 +1018,7 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
 
             if (is_array($profile)) {
                 $value = $profile['minimum_total'] ?? null;
-                $min   = $this->normalisePositiveInt($value);
+                $min   = FeedMemberIdNormalizer::positiveInt($value);
 
                 if ($min !== null) {
                     $minimum = $min;
@@ -1072,7 +1031,7 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
 
             if (is_array($counts)) {
                 $value = $counts['curated'] ?? null;
-                $min   = $this->normalisePositiveInt($value);
+                $min   = FeedMemberIdNormalizer::positiveInt($value);
 
                 if ($min !== null) {
                     $minimum = max($minimum ?? 0, $min);
@@ -1081,23 +1040,6 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
         }
 
         return $minimum ?? 0;
-    }
-
-    private function normalisePositiveInt(mixed $value): ?int
-    {
-        if (is_int($value) && $value > 0) {
-            return $value;
-        }
-
-        if (is_string($value) && is_numeric($value)) {
-            $candidate = (int) $value;
-
-            if ($candidate > 0) {
-                return $candidate;
-            }
-        }
-
-        return null;
     }
 
     /**
