@@ -4,10 +4,18 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit
 
 echo "Last version: $(cat version)"
 
-read -p "Enter new version: " VERSION
-
-if [ -z "$VERSION" ]; then
+if ! IFS= read -r -p "Enter new version: " VERSION || [ -z "$VERSION" ]; then
     echo "Version is required"
+    exit 1
+fi
+
+if [[ "$VERSION" == -* ]] || ! git check-ref-format "refs/tags/$VERSION"; then
+    printf 'Invalid version tag: %s\n' "$VERSION" >&2
+    exit 1
+fi
+
+if ! BRANCH_REF=$(git symbolic-ref --quiet HEAD); then
+    echo "Switch to a branch before creating a release." >&2
     exit 1
 fi
 
@@ -19,20 +27,24 @@ if [ -f "version" ]; then
     fi
 fi
 
-echo "$VERSION" > version
+printf '%s\n' "$VERSION" > version || exit 1
 
-git add version
+git add -- version || exit 1
 git commit -s -m "Release $VERSION" || exit 1
-git tag -a -s "$VERSION" -m "$VERSION" || exit 1
+if ! git tag -a -s -m "$VERSION" -- "$VERSION"; then
+    echo "Could not create tag $VERSION. The release commit is local; nothing was pushed." >&2
+    echo "Resolve the tag error, then create the signed tag on that exact commit before pushing the branch and tag." >&2
+    exit 1
+fi
 
 # Push the branch first and the tag only after the branch was accepted. A tag that reached the remote cannot be
 # removed again where tags are immutable, so a refused branch must leave the tag local. The tag is named explicitly,
 # because the option that sends all tags would publish other local tags as well. Both pushes name the same remote,
 # so a push remote configured for the branch cannot split the branch and the tag.
-if ! git push --no-follow-tags origin; then
-    echo "The push of the branch was refused, so the tag $VERSION stays local."
-    echo "Land exactly this release commit on the branch, which a fast-forward does and a squash merge does not, and push the tag again."
+if ! git push --no-follow-tags origin "$BRANCH_REF:$BRANCH_REF"; then
+    echo "Could not confirm the push of $BRANCH_REF. Tag $VERSION was not pushed." >&2
+    echo "Once the push error is resolved, land this exact release commit (not a squash) before pushing the tag." >&2
     exit 1
 fi
 
-git push --no-follow-tags origin "refs/tags/$VERSION"
+git push --no-follow-tags origin "refs/tags/$VERSION:refs/tags/$VERSION"
