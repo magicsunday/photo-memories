@@ -19,7 +19,7 @@ use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Feed\MemoryFeedItem;
 use MagicSunday\Memories\Service\Clusterer\TitleGeneratorInterface;
 use MagicSunday\Memories\Support\FeedMemberIdNormalizer;
-use Stringable;
+use MagicSunday\Memories\Support\ScalarText;
 
 use function array_filter;
 use function array_key_exists;
@@ -418,7 +418,7 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
         }
 
         $placeCandidates = [];
-        $primaryPlace    = $this->normaliseScalarString($params['place'] ?? null);
+        $primaryPlace    = ScalarText::trimOrNull($params['place'] ?? null);
 
         if ($primaryPlace !== null) {
             $placeCandidates[] = $primaryPlace;
@@ -611,7 +611,7 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
         }
 
         if ($filter->hasHiddenPlaces()) {
-            $place = $this->normaliseScalarString($params['place'] ?? null);
+            $place = ScalarText::trimOrNull($params['place'] ?? null);
 
             if ($place !== null && $filter->isPlaceHidden($place)) {
                 return true;
@@ -647,7 +647,7 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
         $result = [];
 
         foreach ($values as $value) {
-            $normalized = $this->normaliseScalarString($value);
+            $normalized = ScalarText::trimOrNull($value);
 
             if ($normalized === null) {
                 continue;
@@ -659,25 +659,6 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
         }
 
         return $result;
-    }
-
-    private function normaliseScalarString(mixed $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        if (is_string($value)) {
-            $trimmed = trim($value);
-        } elseif ($value instanceof Stringable) {
-            $trimmed = trim((string) $value);
-        } elseif (is_int($value) || is_float($value)) {
-            $trimmed = trim((string) $value);
-        } else {
-            return null;
-        }
-
-        return $trimmed === '' ? null : $trimmed;
     }
 
     /**
@@ -736,7 +717,7 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
 
     private function normaliseDateString(mixed $value): ?string
     {
-        $text = $this->normaliseScalarString($value);
+        $text = ScalarText::trimOrNull($value);
 
         if ($text === null) {
             return null;

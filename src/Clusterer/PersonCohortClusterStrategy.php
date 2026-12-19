@@ -15,11 +15,9 @@ use DateMalformedStringException;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Service\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Service\ClusterLocationMetadataTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterDraftEnrichmentTrait;
 use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
 use MagicSunday\Memories\Clusterer\Service\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
 use MagicSunday\Memories\Clusterer\Service\ProgressAwareClusterTrait;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Clusterer\PersonSignatureHelper;
@@ -47,9 +45,7 @@ use function usort;
 final readonly class PersonCohortClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
     use ContextualClusterBridgeTrait;
-    use MediaFilterTrait;
-    use ClusterBuildHelperTrait;
-    use ClusterLocationMetadataTrait;
+    use ClusterDraftEnrichmentTrait;
     use ProgressAwareClusterTrait;
 
     private PersonSignatureHelper $personSignatureHelper;

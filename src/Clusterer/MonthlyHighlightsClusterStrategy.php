@@ -16,14 +16,11 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Service\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Service\ClusterLocationMetadataTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterDraftEnrichmentTrait;
 use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Service\ContextualClusterBridgeTrait;
+use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
 use MagicSunday\Memories\Clusterer\Service\GeoDbscanHelper;
 use MagicSunday\Memories\Clusterer\Service\GeoTemporalClusterTrait;
-use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Service\ProgressAwareClusterTrait;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Clusterer\ClusterDeviceMetadataAggregator;
 use MagicSunday\Memories\Utility\LocationHelper;
@@ -45,12 +42,9 @@ use function usort;
  */
 final readonly class MonthlyHighlightsClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use ContextualClusterBridgeTrait;
-    use MediaFilterTrait;
-    use ClusterBuildHelperTrait;
-    use ClusterLocationMetadataTrait;
+    use DefaultClusterProgressTrait;
+    use ClusterDraftEnrichmentTrait;
     use GeoTemporalClusterTrait;
-    use ProgressAwareClusterTrait;
 
     private ClusterQualityAggregator $qualityAggregator;
 
@@ -529,21 +523,5 @@ final readonly class MonthlyHighlightsClusterStrategy implements ClusterStrategy
             9       => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Dezember',
             default => 'Monat',
         };
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

@@ -15,9 +15,8 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
 use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Service\ContextualClusterBridgeTrait;
+use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
 use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Service\ProgressAwareClusterTrait;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Clusterer\CalendarClusterDraftTrait;
 use MagicSunday\Memories\Utility\LocationHelper;
@@ -30,10 +29,9 @@ use function count;
  */
 final readonly class YearInReviewClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use ContextualClusterBridgeTrait;
+    use DefaultClusterProgressTrait;
     use MediaFilterTrait;
     use CalendarClusterDraftTrait;
-    use ProgressAwareClusterTrait;
 
     private LocationHelper $locationHelper;
 
@@ -127,21 +125,5 @@ final readonly class YearInReviewClusterStrategy implements ClusterStrategyInter
         }
 
         return $out;
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

@@ -14,11 +14,9 @@ namespace MagicSunday\Memories\Clusterer;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Service\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Service\ClusterLocationMetadataTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterDraftEnrichmentTrait;
 use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
 use MagicSunday\Memories\Clusterer\Service\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
 use MagicSunday\Memories\Clusterer\Service\ProgressAwareClusterTrait;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Utility\CalendarFeatureHelper;
@@ -39,9 +37,7 @@ use function sprintf;
 final readonly class SeasonClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
     use ContextualClusterBridgeTrait;
-    use MediaFilterTrait;
-    use ClusterBuildHelperTrait;
-    use ClusterLocationMetadataTrait;
+    use ClusterDraftEnrichmentTrait;
     use ProgressAwareClusterTrait;
 
     private const int PROGRESS_SEGMENTS = 25;

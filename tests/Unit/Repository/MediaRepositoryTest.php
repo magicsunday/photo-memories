@@ -24,6 +24,7 @@ use MagicSunday\Memories\Service\Metadata\MetadataFeatureVersion;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\MockObject\MockObject;
 
 use function str_contains;
 
@@ -113,17 +114,7 @@ final class MediaRepositoryTest extends TestCase
     {
         $media = $this->makeMedia(25, 'member.heic');
 
-        $query = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getResult'])
-            ->getMock();
-        $query->expects(self::once())
-            ->method('getResult')
-            ->willReturn([$media]);
-
-        $qb = $this->createMock(QueryBuilder::class);
-        $qb->expects(self::once())->method('select')->with('m')->willReturn($qb);
-        $qb->expects(self::once())->method('from')->with(Media::class, 'm')->willReturn($qb);
+        $qb = $this->expectMediaQuery([$media]);
         $qb->expects(self::once())->method('where')->with('m.id IN (:ids)')->willReturn($qb);
         $andWhereConditions = ['m.noShow = false', '(m.burstRepresentative IS NULL OR m.burstRepresentative = true)'];
         $qb->expects(self::exactly(2))
@@ -138,12 +129,8 @@ final class MediaRepositoryTest extends TestCase
             ->method('setParameter')
             ->with('ids', [25])
             ->willReturn($qb);
-        $qb->expects(self::once())->method('getQuery')->willReturn($query);
 
-        $em = $this->createMock(EntityManagerInterface::class);
-        $em->expects(self::once())->method('createQueryBuilder')->willReturn($qb);
-
-        $repository = new MediaRepository($em);
+        $repository = $this->createRepositoryForQuery($qb);
 
         $result = $repository->findByIds([25]);
 
@@ -156,17 +143,7 @@ final class MediaRepositoryTest extends TestCase
         $first  = $this->makeMedia(31, 'burst-1.heic');
         $second = $this->makeMedia(32, 'burst-2.heic');
 
-        $query = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getResult'])
-            ->getMock();
-        $query->expects(self::once())
-            ->method('getResult')
-            ->willReturn([$first, $second]);
-
-        $qb = $this->createMock(QueryBuilder::class);
-        $qb->expects(self::once())->method('select')->with('m')->willReturn($qb);
-        $qb->expects(self::once())->method('from')->with(Media::class, 'm')->willReturn($qb);
+        $qb = $this->expectMediaQuery([$first, $second]);
         $qb->expects(self::once())->method('where')->with('m.burstUuid = :burstUuid')->willReturn($qb);
         $qb->expects(self::exactly(2))
             ->method('setParameter')
@@ -189,12 +166,8 @@ final class MediaRepositoryTest extends TestCase
                 return $qb;
             });
         $qb->expects(self::once())->method('andWhere')->with('m.path <> :excludePath')->willReturn($qb);
-        $qb->expects(self::once())->method('getQuery')->willReturn($query);
 
-        $em = $this->createMock(EntityManagerInterface::class);
-        $em->expects(self::once())->method('createQueryBuilder')->willReturn($qb);
-
-        $repository = new MediaRepository($em);
+        $repository = $this->createRepositoryForQuery($qb);
 
         $result = $repository->findBurstMembers(' existing-burst ', ' burst-1.heic ');
 
@@ -206,28 +179,14 @@ final class MediaRepositoryTest extends TestCase
     {
         $media = $this->makeMedia(30, 'candidate.jpg');
 
-        $query = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getResult'])
-            ->getMock();
-        $query->expects(self::once())
-            ->method('getResult')
-            ->willReturn([$media]);
-
-        $qb = $this->createMock(QueryBuilder::class);
-        $qb->expects(self::once())->method('select')->with('m')->willReturn($qb);
-        $qb->expects(self::once())->method('from')->with(Media::class, 'm')->willReturn($qb);
+        $qb = $this->expectMediaQuery([$media]);
         $qb->expects(self::once())->method('where')->with('m.noShow = false')->willReturn($qb);
         $qb->expects(self::once())->method('andWhere')->with('m.indexedAt IS NULL OR m.featureVersion < :pipelineVersion')->willReturn($qb);
         $qb->expects(self::once())->method('setParameter')->with('pipelineVersion', MetadataFeatureVersion::PIPELINE_VERSION)->willReturn($qb);
         $qb->expects(self::once())->method('orderBy')->with('m.id', 'ASC')->willReturn($qb);
         $qb->expects(self::once())->method('setMaxResults')->with(5)->willReturn($qb);
-        $qb->expects(self::once())->method('getQuery')->willReturn($query);
 
-        $em = $this->createMock(EntityManagerInterface::class);
-        $em->expects(self::once())->method('createQueryBuilder')->willReturn($qb);
-
-        $repository = new MediaRepository($em);
+        $repository = $this->createRepositoryForQuery($qb);
 
         $result = $repository->findIndexingCandidates(5);
 
@@ -242,17 +201,7 @@ final class MediaRepositoryTest extends TestCase
         $from = new DateTimeImmutable('2023-01-01T00:00:00+00:00');
         $to   = new DateTimeImmutable('2023-01-31T23:59:59+00:00');
 
-        $query = $this->getMockBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getResult'])
-            ->getMock();
-        $query->expects(self::once())
-            ->method('getResult')
-            ->willReturn([$media]);
-
-        $qb = $this->createMock(QueryBuilder::class);
-        $qb->expects(self::once())->method('select')->with('m')->willReturn($qb);
-        $qb->expects(self::once())->method('from')->with(Media::class, 'm')->willReturn($qb);
+        $qb = $this->expectMediaQuery([$media]);
         $qb->expects(self::once())->method('where')->with('m.noShow = false')->willReturn($qb);
         $andWhereExpectations = ['m.lowQuality = false', '(m.burstRepresentative IS NULL OR m.burstRepresentative = true)', 'm.takenAt BETWEEN :from AND :to'];
         $qb->expects(self::exactly(3))
@@ -281,15 +230,38 @@ final class MediaRepositoryTest extends TestCase
         $qb->expects(self::once())->method('orderBy')->with('m.takenAt', 'ASC')->willReturn($qb);
         $qb->expects(self::once())->method('addOrderBy')->with('m.id', 'ASC')->willReturn($qb);
         $qb->expects(self::once())->method('setMaxResults')->with(1)->willReturn($qb);
-        $qb->expects(self::once())->method('getQuery')->willReturn($query);
 
-        $em = $this->createMock(EntityManagerInterface::class);
-        $em->expects(self::once())->method('createQueryBuilder')->willReturn($qb);
-
-        $repository = new MediaRepository($em);
+        $repository = $this->createRepositoryForQuery($qb);
 
         $result = $repository->findGoodCandidatesByDateRange($from, $to, 0);
 
         self::assertSame([$media], $result);
+    }
+
+    /** @param list<Media> $media */
+    private function expectMediaQuery(array $media): QueryBuilder&MockObject
+    {
+        $query = $this->getMockBuilder(Query::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getResult'])
+            ->getMock();
+        $query->expects(self::once())
+            ->method('getResult')
+            ->willReturn($media);
+
+        $qb = $this->createMock(QueryBuilder::class);
+        $qb->expects(self::once())->method('select')->with('m')->willReturn($qb);
+        $qb->expects(self::once())->method('from')->with(Media::class, 'm')->willReturn($qb);
+        $qb->expects(self::once())->method('getQuery')->willReturn($query);
+
+        return $qb;
+    }
+
+    private function createRepositoryForQuery(QueryBuilder $qb): MediaRepository
+    {
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->expects(self::once())->method('createQueryBuilder')->willReturn($qb);
+
+        return new MediaRepository($em);
     }
 }
