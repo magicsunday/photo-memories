@@ -12,13 +12,14 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Clusterer\Pipeline;
 
 use MagicSunday\Memories\Clusterer\ClusterDraft;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidationStageInterface;
+use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidationStageInterface;
+use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
+use MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface;
 use MagicSunday\Memories\Service\Clusterer\Selection\ClusterMemberSelectorInterface;
 use MagicSunday\Memories\Service\Clusterer\Selection\MemberSelectionContext;
 use MagicSunday\Memories\Service\Clusterer\Selection\SelectionPolicy;
 use MagicSunday\Memories\Service\Clusterer\Selection\SelectionPolicyProvider;
 use MagicSunday\Memories\Service\Clusterer\Selection\SelectionTelemetry;
-use MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface;
 
 use function array_filter;
 use function array_key_exists;

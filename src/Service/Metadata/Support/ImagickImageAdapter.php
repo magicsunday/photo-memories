@@ -13,6 +13,7 @@ namespace MagicSunday\Memories\Service\Metadata\Support;
 
 use Imagick;
 use ImagickException;
+use MagicSunday\Memories\Contract\Metadata\ImageAdapterInterface;
 use Throwable;
 
 use function class_exists;

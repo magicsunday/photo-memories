@@ -13,11 +13,11 @@ namespace MagicSunday\Memories\Service\Feed;
 
 use DateTimeImmutable;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
+use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface;
+use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
+use MagicSunday\Memories\Contract\RecentClusterLookupInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Feed\MemoryFeedItem;
-use MagicSunday\Memories\Repository\ClusterRepository;
-use MagicSunday\Memories\Repository\MediaRepository;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidatorInterface;
 use MagicSunday\Memories\Service\Feed\Contract\FeedExportServiceInterface;
 use MagicSunday\Memories\Support\ClusterEntityToDraftMapper;
 use RuntimeException;
@@ -59,11 +59,11 @@ final readonly class HtmlFeedExportService implements FeedExportServiceInterface
     private const string FEED_TITLE = 'Rückblick – Für dich';
 
     public function __construct(
-        private ClusterRepository $clusters,
+        private RecentClusterLookupInterface $clusters,
         private FeedBuilderInterface $feedBuilder,
         private ClusterConsolidatorInterface $consolidator,
         private ClusterEntityToDraftMapper $mapper,
-        private MediaRepository $mediaRepository,
+        private MemberMediaLookupInterface $mediaRepository,
         private HtmlFeedRenderer $renderer,
         private ThumbnailPathResolver $thumbnailResolver,
     ) {

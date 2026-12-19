@@ -12,10 +12,10 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Test\Unit\Service\Indexing\Stage;
 
 use Doctrine\ORM\EntityManagerInterface;
+use MagicSunday\Memories\Contract\Indexing\DuplicateDistanceRecorderInterface;
+use MagicSunday\Memories\Contract\PerceptualHashCandidateLookupInterface;
 use MagicSunday\Memories\Entity\MediaDuplicate;
-use MagicSunday\Memories\Repository\MediaDuplicateRepository;
-use MagicSunday\Memories\Repository\MediaRepository;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Service\Indexing\Stage\NearDuplicateStage;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -33,8 +33,8 @@ final class NearDuplicateStageTest extends TestCase
 
         $secondary = $this->makeMedia(11, '/library/b.jpg');
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
-        $mediaRepository->expects(self::once())
+        $candidateLookup = $this->createMock(PerceptualHashCandidateLookupInterface::class);
+        $candidateLookup->expects(self::once())
             ->method('findNearestByPhash')
             ->with('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 6)
             ->willReturn([
@@ -42,8 +42,8 @@ final class NearDuplicateStageTest extends TestCase
                 ['media' => $secondary, 'distance' => 4],
             ]);
 
-        $duplicateRepository = $this->createMock(MediaDuplicateRepository::class);
-        $duplicateRepository->expects(self::once())
+        $duplicateRecorder = $this->createMock(DuplicateDistanceRecorderInterface::class);
+        $duplicateRecorder->expects(self::once())
             ->method('recordDistance')
             ->with($primary, $secondary, 4)
             ->willReturn(new MediaDuplicate($primary, $secondary, 4));
@@ -54,7 +54,7 @@ final class NearDuplicateStageTest extends TestCase
             ->with($primary)
             ->willReturn(true);
 
-        $stage = new NearDuplicateStage($entityManager, $mediaRepository, $duplicateRepository);
+        $stage = new NearDuplicateStage($entityManager, $candidateLookup, $duplicateRecorder);
 
         $context = MediaIngestionContext::create(
             $primary->getPath(),
@@ -78,16 +78,16 @@ final class NearDuplicateStageTest extends TestCase
 
         $secondary = $this->makeMedia(21, '/library/dry-run-2.jpg');
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
-        $mediaRepository->expects(self::once())
+        $candidateLookup = $this->createMock(PerceptualHashCandidateLookupInterface::class);
+        $candidateLookup->expects(self::once())
             ->method('findNearestByPhash')
             ->with('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 6)
             ->willReturn([
                 ['media' => $secondary, 'distance' => 2],
             ]);
 
-        $duplicateRepository = $this->createMock(MediaDuplicateRepository::class);
-        $duplicateRepository->expects(self::never())->method('recordDistance');
+        $duplicateRecorder = $this->createMock(DuplicateDistanceRecorderInterface::class);
+        $duplicateRecorder->expects(self::never())->method('recordDistance');
 
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::once())
@@ -95,7 +95,7 @@ final class NearDuplicateStageTest extends TestCase
             ->with($primary)
             ->willReturn(true);
 
-        $stage = new NearDuplicateStage($entityManager, $mediaRepository, $duplicateRepository);
+        $stage = new NearDuplicateStage($entityManager, $candidateLookup, $duplicateRecorder);
 
         $context = MediaIngestionContext::create(
             $primary->getPath(),
@@ -116,11 +116,11 @@ final class NearDuplicateStageTest extends TestCase
     {
         $primary = $this->makeMedia(30, '/library/no-hash.jpg');
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
-        $mediaRepository->expects(self::never())->method('findNearestByPhash');
+        $candidateLookup = $this->createMock(PerceptualHashCandidateLookupInterface::class);
+        $candidateLookup->expects(self::never())->method('findNearestByPhash');
 
-        $duplicateRepository = $this->createMock(MediaDuplicateRepository::class);
-        $duplicateRepository->expects(self::never())->method('recordDistance');
+        $duplicateRecorder = $this->createMock(DuplicateDistanceRecorderInterface::class);
+        $duplicateRecorder->expects(self::never())->method('recordDistance');
 
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::once())
@@ -128,7 +128,7 @@ final class NearDuplicateStageTest extends TestCase
             ->with($primary)
             ->willReturn(true);
 
-        $stage = new NearDuplicateStage($entityManager, $mediaRepository, $duplicateRepository);
+        $stage = new NearDuplicateStage($entityManager, $candidateLookup, $duplicateRecorder);
 
         $context = MediaIngestionContext::create(
             $primary->getPath(),
@@ -150,11 +150,11 @@ final class NearDuplicateStageTest extends TestCase
         $primary = $this->makeMedia(40, '/library/unmanaged.jpg');
         $primary->setPhash('cccccccccccccccccccccccccccccccc');
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
-        $mediaRepository->expects(self::never())->method('findNearestByPhash');
+        $candidateLookup = $this->createMock(PerceptualHashCandidateLookupInterface::class);
+        $candidateLookup->expects(self::never())->method('findNearestByPhash');
 
-        $duplicateRepository = $this->createMock(MediaDuplicateRepository::class);
-        $duplicateRepository->expects(self::never())->method('recordDistance');
+        $duplicateRecorder = $this->createMock(DuplicateDistanceRecorderInterface::class);
+        $duplicateRecorder->expects(self::never())->method('recordDistance');
 
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::once())
@@ -162,7 +162,7 @@ final class NearDuplicateStageTest extends TestCase
             ->with($primary)
             ->willReturn(false);
 
-        $stage = new NearDuplicateStage($entityManager, $mediaRepository, $duplicateRepository);
+        $stage = new NearDuplicateStage($entityManager, $candidateLookup, $duplicateRecorder);
 
         $context = MediaIngestionContext::create(
             $primary->getPath(),

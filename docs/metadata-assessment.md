@@ -21,8 +21,8 @@
 - [x] QA-Checks erweitern (z. B. Prüfung auf `timezoneOffsetMin`, `tzConfidence`) und automatisch Korrekturmaßnahmen vorschlagen.【F:src/Service/Metadata/MetadataQaInspector.php†L15-L82】
 
 ### 3. Feature-Taxonomie & Datenmodell
-- [x] Das freie `features`-Array durch einen typisierten Value-Object-Ansatz ersetzen oder zumindest Namespaces/Hydration-Helper definieren, um Key-Kollisionen zu verhindern.【F:src/Service/Metadata/Feature/MediaFeatureBag.php†L1-L219】【F:src/Entity/Media.php†L585-L610】【F:src/Service/Metadata/DaypartEnricher.php†L41-L59】【F:src/Service/Metadata/FilenameKeywordExtractor.php†L30-L52】
-- [x] Eingehende Feature-Payloads validieren, sodass nur skalare Werte, Listen oder verschachtelte Maps akzeptiert werden; Unit-Tests sichern Fehlerszenarien ab.【F:src/Service/Metadata/Feature/MediaFeatureBag.php†L17-L238】【F:tests/Unit/Service/Metadata/Feature/MediaFeatureBagTest.php†L13-L68】
+- [x] Das freie `features`-Array durch einen typisierten Value-Object-Ansatz ersetzen oder zumindest Namespaces/Hydration-Helper definieren, um Key-Kollisionen zu verhindern.【F:src/Model/MediaFeatureBag.php†L1-L219】【F:src/Entity/Media.php†L585-L610】【F:src/Service/Metadata/DaypartEnricher.php†L41-L59】【F:src/Service/Metadata/FilenameKeywordExtractor.php†L30-L52】
+- [x] Eingehende Feature-Payloads validieren, sodass nur skalare Werte, Listen oder verschachtelte Maps akzeptiert werden; Unit-Tests sichern Fehlerszenarien ab.【F:src/Model/MediaFeatureBag.php†L17-L238】【F:tests/Unit/Model/MediaFeatureBagTest.php†L13-L68】
 - [x] Feature-Versionierung (`MetadataFeatureVersion`) modularisieren, sodass pro Feature-Gruppe Migrationsroutinen definiert werden können.【F:src/Service/Metadata/MetadataFeatureVersion.php†L17-L95】【F:src/Service/Metadata/Feature/MetadataFeatureMigrationInterface.php†L1-L23】【F:tests/Unit/Service/Metadata/MetadataFeatureVersionTest.php†L1-L47】
 - [x] Dokumentation der Feature-Semantik (z. B. `daypart`, `holidayId`, `isGoldenHour`) erstellen und automatisiert verifizieren (Schema-Validierung in Tests).【F:docs/metadata-feature-semantics.md†L1-L120】
 
@@ -42,7 +42,7 @@ Die Konsolidierung der Index-Logs erfolgt jetzt über strukturierte JSON-Zeilen.
 
 Ein neuer `MetadataQaReportCollector` sammelt fehlende Features, Vorschläge und Widersprüche während der Indexierung. `TimeStage` speist QA-Ergebnisse direkt ein, und `IndexCommand` rendert nach Abschluss einen konsolidierten Report inkl. Beispieldateien und Maßnahmenempfehlungen.【F:src/Service/Metadata/MetadataQaReportCollector.php†L1-L168】【F:src/Service/Indexing/Stage/TimeStage.php†L19-L96】【F:src/Command/IndexCommand.php†L1-L157】 Entwickler können den Bericht auch in Tests auswerten.【F:tests/Unit/Service/Metadata/MetadataQaReportCollectorTest.php†L1-L66】【F:tests/Integration/Service/Indexing/MetadataPipelineQaIntegrationTest.php†L1-L112】
 
-- [x] `MetadataQaInspector` um strukturierte Ergebnisse erweitern (statt Log-Zeilen), damit der Indexprozess maschinell reagieren kann.【F:src/Service/Metadata/MetadataQaInspector.php†L24-L78】【F:src/Service/Metadata/MetadataQaInspectionResult.php†L13-L69】【F:src/Service/Indexing/Contract/MediaIngestionContext.php†L19-L214】【F:src/Service/Indexing/Stage/TimeStage.php†L19-L87】
+- [x] `MetadataQaInspector` um strukturierte Ergebnisse erweitern (statt Log-Zeilen), damit der Indexprozess maschinell reagieren kann.【F:src/Service/Metadata/MetadataQaInspector.php†L24-L78】【F:src/Model/Metadata/MetadataQaInspectionResult.php†L13-L69】【F:src/Model/Indexing/MediaIngestionContext.php†L19-L214】【F:src/Service/Indexing/Stage/TimeStage.php†L19-L87】
 - [x] Einheitliches Index-Log-Schema definieren und in allen Extractoren anwenden (aktuell schreiben nur ausgewählte Klassen aggregierte Meldungen).
 - [x] Dashboards/Reports für fehlende oder widersprüchliche Metadaten erstellen (z. B. Tageszeit ohne Zeitzone, Golden Hour ohne GPS).
 

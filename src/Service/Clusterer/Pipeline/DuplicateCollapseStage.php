@@ -13,8 +13,8 @@ namespace MagicSunday\Memories\Service\Clusterer\Pipeline;
 
 use DateTimeImmutable;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidationStageInterface;
-use MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface;
+use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidationStageInterface;
+use MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface;
 
 use function array_keys;
 use function array_map;

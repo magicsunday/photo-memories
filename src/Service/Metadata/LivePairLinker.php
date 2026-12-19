@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata;
 
 use DateTimeImmutable;
+use MagicSunday\Memories\Contract\Metadata\LivePairCandidateLookupInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Metadata\Support\ImageOrVideoSupportTrait;
 
 use function abs;
@@ -30,7 +30,7 @@ final readonly class LivePairLinker implements SingleMetadataExtractorInterface
 {
     use ImageOrVideoSupportTrait;
 
-    public function __construct(private MediaRepository $mediaRepository)
+    public function __construct(private LivePairCandidateLookupInterface $candidateLookup)
     {
     }
 
@@ -60,7 +60,7 @@ final readonly class LivePairLinker implements SingleMetadataExtractorInterface
             return;
         }
 
-        $counterpart = $this->mediaRepository->findLivePairCandidate($checksum, $media->getPath());
+        $counterpart = $this->candidateLookup->findLivePairCandidate($checksum, $media->getPath());
 
         if (!$counterpart instanceof Media) {
             return;
@@ -78,7 +78,7 @@ final readonly class LivePairLinker implements SingleMetadataExtractorInterface
             return;
         }
 
-        $candidates = $this->mediaRepository->findNearestByPhash($phash, 8, 16);
+        $candidates = $this->candidateLookup->findNearestByPhash($phash, 8, 16);
         $best       = null;
         $bestScore  = null;
 

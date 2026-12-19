@@ -14,7 +14,7 @@ namespace MagicSunday\Memories\Service\Clusterer\Pipeline;
 use DateTimeImmutable;
 use DateTimeZone;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidationStageInterface;
+use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidationStageInterface;
 use MagicSunday\Memories\Service\Clusterer\Title\RouteSummarizer;
 use MagicSunday\Memories\Service\Clusterer\Title\RouteSummary;
 

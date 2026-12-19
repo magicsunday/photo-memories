@@ -12,9 +12,9 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Indexing\Stage;
 
 use DateTimeImmutable;
+use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionStageInterface;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Service\Metadata\MetadataFeatureVersion;
 use MagicSunday\Memories\Service\Metadata\SingleMetadataExtractorInterface;
 use Throwable;

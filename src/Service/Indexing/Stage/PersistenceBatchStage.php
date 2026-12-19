@@ -13,9 +13,9 @@ namespace MagicSunday\Memories\Service\Indexing\Stage;
 
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use MagicSunday\Memories\Contract\Indexing\FinalizableMediaIngestionStageInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Indexing\Contract\FinalizableMediaIngestionStageInterface;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Service\Indexing\Support\PersistedMediaTracker;
 use Symfony\Component\Console\Output\OutputInterface;
 

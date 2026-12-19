@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Slideshow;
 
+use MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 use Symfony\Component\Process\Exception\RuntimeException as ProcessRuntimeException;

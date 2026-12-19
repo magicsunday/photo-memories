@@ -55,7 +55,7 @@ services:
             $enabled: '%memories.monitoring.enabled%'
             $schemaVersion: '%memories.monitoring.schema_version%'
 
-    MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface:
+    MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface:
         alias: MagicSunday\Memories\Service\Monitoring\FileJobMonitoringEmitter
 
     MagicSunday\Memories\Service\Explainability\ClusterModelCardWriter:
@@ -83,7 +83,7 @@ services:
     MagicSunday\Memories\Service\Clusterer\Contract\HybridClustererInterface:
         alias: MagicSunday\Memories\Service\Clusterer\HybridClusterer
 
-    MagicSunday\Memories\Service\Clusterer\Contract\ClusterPersistenceInterface:
+    MagicSunday\Memories\Contract\Clusterer\ClusterPersistenceInterface:
         alias: MagicSunday\Memories\Service\Clusterer\ClusterPersistenceService
 
     MagicSunday\Memories\Utility\Contract\LocationLabelResolverInterface:
@@ -146,7 +146,7 @@ services:
             $outroFadeDuration: '%memories.slideshow.outro_fade_s%'
             $beatGridStep: '%memories.slideshow.beat_grid_step%'
             $audioTargetLoudness: '%memories.slideshow.audio_loudness_lufs%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
             $allowUnstableTransitions: '%memories.slideshow.transitions_unstable_enabled%'
             $deterministicSeed: '%memories.slideshow.seed%'
 
@@ -166,7 +166,7 @@ services:
             $storyboardWriter: '@MagicSunday\Memories\Service\Slideshow\SlideshowStoryboardWriter'
             $transitions: '%memories.slideshow.transitions%'
             $musicTrack: '%memories.slideshow.music_path%'
-            $monitoringEmitter: '@MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
             $slideDurationJitterLower: '%memories.slideshow.image_duration_jitter_lower_s%'
             $slideDurationJitterUpper: '%memories.slideshow.image_duration_jitter_upper_s%'
             $transitionDurationJitterLower: '%memories.slideshow.transition_duration_jitter_lower_s%'
@@ -185,7 +185,7 @@ services:
         tags:
             - { name: 'memories.metadata_extractor', priority: 190 }
 
-    MagicSunday\Memories\Service\Metadata\Exif\Contract\ExifValueAccessorInterface:
+    MagicSunday\Memories\Contract\Metadata\ExifValueAccessorInterface:
         alias: MagicSunday\Memories\Service\Metadata\Exif\DefaultExifValueAccessor
 
     MagicSunday\Memories\Service\Metadata\XmpIptcExtractor:
@@ -211,10 +211,14 @@ services:
             - { name: 'memories.metadata_extractor', priority: 170 }
 
     MagicSunday\Memories\Service\Metadata\BurstDetector:
+        arguments:
+            $candidateLookup: '@MagicSunday\Memories\Repository\MediaRepository'
         tags:
             - { name: 'memories.metadata_extractor', priority: 140 }
 
     MagicSunday\Memories\Service\Metadata\LivePairLinker:
+        arguments:
+            $candidateLookup: '@MagicSunday\Memories\Repository\MediaRepository'
         tags:
             - { name: 'memories.metadata_extractor', priority: 130 }
 
@@ -266,11 +270,14 @@ services:
         tags:
             - { name: 'memories.metadata_extractor', priority: 70 }
 
-    MagicSunday\Memories\Service\Metadata\Support\FaceDetectionAvailability: ~
+    MagicSunday\Memories\Adapter\Metadata\FaceDetectionAvailability: ~
 
-    MagicSunday\Memories\Service\Metadata\Support\CommandLineFaceDetectionBackend:
+    MagicSunday\Memories\Contract\Metadata\FaceDetectionAvailabilityInterface:
+        alias: MagicSunday\Memories\Adapter\Metadata\FaceDetectionAvailability
+
+    MagicSunday\Memories\Adapter\Metadata\CommandLineFaceDetectionBackend:
         arguments:
-            $availability: '@MagicSunday\Memories\Service\Metadata\Support\FaceDetectionAvailability'
+            $availability: '@MagicSunday\Memories\Adapter\Metadata\FaceDetectionAvailability'
             $binary: '%memories.face_detection.binary%'
             $cascadePath: '%memories.face_detection.cascade%'
             $scaleFactor: '%memories.face_detection.scale_factor%'
@@ -278,8 +285,8 @@ services:
             $minSize: '%memories.face_detection.min_size%'
             $timeout: '%memories.face_detection.timeout%'
 
-    MagicSunday\Memories\Service\Metadata\Support\FaceDetectionBackendInterface:
-        alias: MagicSunday\Memories\Service\Metadata\Support\CommandLineFaceDetectionBackend
+    MagicSunday\Memories\Contract\Metadata\FaceDetectionBackendInterface:
+        alias: MagicSunday\Memories\Adapter\Metadata\CommandLineFaceDetectionBackend
 
     MagicSunday\Memories\Service\Metadata\Quality\MediaQualityAggregator:
         arguments:
@@ -415,11 +422,14 @@ services:
     MagicSunday\Memories\Service\Indexing\Stage\HashStage:
         arguments:
             $hash: '@MagicSunday\Memories\Service\Metadata\PerceptualHashExtractor'
+    MagicSunday\Memories\Contract\PerceptualHashCandidateLookupInterface:
+        alias: MagicSunday\Memories\Repository\MediaRepository
+
+    MagicSunday\Memories\Contract\Indexing\DuplicateDistanceRecorderInterface:
+        alias: MagicSunday\Memories\Repository\MediaDuplicateRepository
+
     MagicSunday\Memories\Service\Indexing\Stage\NearDuplicateStage:
         arguments:
-            $entityManager: '@Doctrine\ORM\EntityManagerInterface'
-            $mediaRepository: '@MagicSunday\Memories\Repository\MediaRepository'
-            $duplicateRepository: '@MagicSunday\Memories\Repository\MediaDuplicateRepository'
             $maxHammingDistance: 6
 
     MagicSunday\Memories\Service\Indexing\Stage\ThumbnailGenerationStage: ~
@@ -510,22 +520,22 @@ services:
 
     MagicSunday\Memories\Service\Geocoding\OverpassElementFilter: ~
 
-    MagicSunday\Memories\Service\Geocoding\Contract\OverpassElementFilterInterface:
+    MagicSunday\Memories\Contract\Geocoding\OverpassElementFilterInterface:
         alias: MagicSunday\Memories\Service\Geocoding\OverpassElementFilter
 
     MagicSunday\Memories\Service\Geocoding\OverpassTagSelector: ~
 
-    MagicSunday\Memories\Service\Geocoding\Contract\OverpassTagSelectorInterface:
+    MagicSunday\Memories\Contract\Geocoding\OverpassTagSelectorInterface:
         alias: MagicSunday\Memories\Service\Geocoding\OverpassTagSelector
 
     MagicSunday\Memories\Service\Geocoding\OverpassPrimaryTagResolver: ~
 
-    MagicSunday\Memories\Service\Geocoding\Contract\OverpassPrimaryTagResolverInterface:
+    MagicSunday\Memories\Contract\Geocoding\OverpassPrimaryTagResolverInterface:
         alias: MagicSunday\Memories\Service\Geocoding\OverpassPrimaryTagResolver
 
     MagicSunday\Memories\Service\Geocoding\PoiNameExtractor: ~
 
-    MagicSunday\Memories\Service\Geocoding\Contract\PoiNameExtractorInterface:
+    MagicSunday\Memories\Contract\Geocoding\PoiNameExtractorInterface:
         alias: MagicSunday\Memories\Service\Geocoding\PoiNameExtractor
 
     MagicSunday\Memories\Service\Geocoding\DefaultOverpassResponseParser: ~
@@ -901,7 +911,7 @@ services:
             $defaultProfile: '%memories.cluster.selection.default_profile%'
             $profiles: '%memories.cluster.selection.profile_values%'
             $algorithmProfiles: '%memories.cluster.selection.algorithm_profiles%'
-            $faceDetectionAvailability: '@MagicSunday\Memories\Service\Metadata\Support\FaceDetectionAvailability'
+            $faceDetectionAvailability: '@MagicSunday\Memories\Contract\Metadata\FaceDetectionAvailabilityInterface'
 
     MagicSunday\Memories\Service\Clusterer\ClusterMemberSelectionProfileProvider: ~
 
@@ -930,7 +940,7 @@ services:
             $memberSelector: '@MagicSunday\Memories\Clusterer\Selection\MemberSelectorInterface'
             $selectionProfiles: '@MagicSunday\Memories\Clusterer\Selection\SelectionProfileProvider'
             $storyTitleBuilder: '@MagicSunday\Memories\Service\Clusterer\Title\StoryTitleBuilder'
-            $monitoringEmitter: '@MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
 
     MagicSunday\Memories\Clusterer\Contract\VacationScoreCalculatorInterface:
         alias: MagicSunday\Memories\Clusterer\Service\VacationScoreCalculator
@@ -1067,7 +1077,7 @@ services:
 
     MagicSunday\Memories\Service\Clusterer\ClusterPersistenceService:
         arguments:
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
 
     MagicSunday\Memories\Service\Clusterer\Pipeline\FilterNormalizationStage:
         arguments:
@@ -1075,7 +1085,7 @@ services:
             $minSize: '%memories.cluster.consolidate.min_size%'
             $requireValidTime: '%memories.cluster.consolidate.require_valid_time%'
             $minValidYear: '%memories.cluster.consolidate.min_valid_year%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 500 }
 
@@ -1088,17 +1098,17 @@ services:
 
     MagicSunday\Memories\Service\Clusterer\Pipeline\MemberCurationStage:
         arguments:
-            $mediaLookup: '@MagicSunday\Memories\Service\Clusterer\Pipeline\MemberMediaLookupInterface'
+            $mediaLookup: '@MagicSunday\Memories\Contract\MemberMediaLookupInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 425 }
 
-    MagicSunday\Memories\Service\Clusterer\Pipeline\MemberMediaLookupInterface:
+    MagicSunday\Memories\Contract\MemberMediaLookupInterface:
         alias: MagicSunday\Memories\Repository\MediaRepository
 
     MagicSunday\Memories\Service\Clusterer\Pipeline\DuplicateCollapseStage:
         arguments:
             $keepOrder: '%memories.cluster.consolidate.keep_order%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 400 }
 
@@ -1116,7 +1126,7 @@ services:
             $overlapDropThreshold: '%memories.cluster.consolidate.overlap_drop_threshold%'
             $keepOrder: '%memories.cluster.consolidate.keep_order%'
             $classificationPriority: '%memories.cluster.consolidate.classification_priority%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 325 }
 
@@ -1125,7 +1135,7 @@ services:
             $mergeThreshold: '%memories.cluster.consolidate.overlap_merge_threshold%'
             $dropThreshold: '%memories.cluster.consolidate.overlap_drop_threshold%'
             $keepOrder: '%memories.cluster.consolidate.keep_order%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 300 }
 
@@ -1133,7 +1143,7 @@ services:
         arguments:
             $annotateOnly: '%memories.cluster.consolidate.annotate_only%'
             $minUniqueShare: '%memories.cluster.consolidate.min_unique_share%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 200 }
 
@@ -1143,7 +1153,7 @@ services:
             $keepOrder: '%memories.cluster.consolidate.keep_order%'
             $algorithmGroups: '%memories.cluster.consolidate.groups%'
             $defaultAlgorithmGroup: '%memories.cluster.consolidate.default_group%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 100 }
 
@@ -1207,7 +1217,7 @@ services:
     MagicSunday\Memories\Service\Clusterer\Selection\ClusterMemberSelectorInterface:
         alias: MagicSunday\Memories\Service\Clusterer\Selection\PolicyDrivenMemberSelector
 
-    MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidatorInterface:
+    MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface:
         alias: MagicSunday\Memories\Service\Clusterer\Pipeline\PipelineClusterConsolidator
 
     ########################################
@@ -1419,6 +1429,9 @@ services:
     MagicSunday\Memories\Service\Feed\ThumbnailPathResolver: ~
     MagicSunday\Memories\Service\Feed\HtmlFeedRenderer: ~
     MagicSunday\Memories\Service\Feed\HtmlFeedExportService: ~
+
+    MagicSunday\Memories\Contract\RecentClusterLookupInterface:
+        alias: MagicSunday\Memories\Repository\ClusterRepository
     MagicSunday\Memories\Service\Feed\StoryboardTextGenerator:
         arguments:
             $defaultLocale: '%memories.localization.preferred_locale%'

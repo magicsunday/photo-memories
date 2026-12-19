@@ -13,11 +13,11 @@ namespace MagicSunday\Memories\Test\Unit\Service\Feed;
 
 use DateTimeImmutable;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
+use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface;
+use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
+use MagicSunday\Memories\Contract\RecentClusterLookupInterface;
 use MagicSunday\Memories\Entity\Cluster;
 use MagicSunday\Memories\Feed\MemoryFeedItem;
-use MagicSunday\Memories\Repository\ClusterRepository;
-use MagicSunday\Memories\Repository\MediaRepository;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidatorInterface;
 use MagicSunday\Memories\Service\Feed\FeedBuilderInterface;
 use MagicSunday\Memories\Service\Feed\FeedExportRequest;
 use MagicSunday\Memories\Service\Feed\FeedExportStage;
@@ -83,7 +83,7 @@ final class HtmlFeedExportServiceTest extends TestCase
             stage: FeedExportStage::Curated,
         );
 
-        $clusterRepository = $this->createMock(ClusterRepository::class);
+        $clusterRepository = $this->createMock(RecentClusterLookupInterface::class);
         $clusterRepository->expects(self::once())
             ->method('findLatest')
             ->with(10)
@@ -97,7 +97,7 @@ final class HtmlFeedExportServiceTest extends TestCase
         $feedBuilder = $this->createMock(FeedBuilderInterface::class);
         $feedBuilder->expects(self::never())->method('build');
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository->expects(self::never())->method('findByIds');
 
         $renderer          = new HtmlFeedRenderer();
@@ -185,7 +185,7 @@ final class HtmlFeedExportServiceTest extends TestCase
             ]
         );
 
-        $clusterRepository = $this->createMock(ClusterRepository::class);
+        $clusterRepository = $this->createMock(RecentClusterLookupInterface::class);
         $clusterRepository->expects(self::exactly(2))
             ->method('findLatest')
             ->with(5)
@@ -228,7 +228,7 @@ final class HtmlFeedExportServiceTest extends TestCase
         $mediaTwo = $this->makeMedia(2, $baseDir . '/media-2.jpg');
         $mediaTwo->setThumbnails(null);
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository->expects(self::atLeastOnce())
             ->method('findByIds')
             ->with([1, 2], false)

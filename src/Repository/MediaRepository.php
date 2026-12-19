@@ -17,9 +17,11 @@ use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
+use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
+use MagicSunday\Memories\Contract\Metadata\BurstCandidateLookupInterface;
+use MagicSunday\Memories\Contract\Metadata\LivePairCandidateLookupInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Clusterer\Pipeline\MemberMediaLookupInterface;
-use MagicSunday\Memories\Service\Metadata\MetadataFeatureVersion;
+use MagicSunday\Memories\Model\MediaFeatureSchema;
 
 use function str_pad;
 use function strlen;
@@ -30,7 +32,7 @@ use function trim;
 /**
  * Minimal repository wrapper to load Media by IDs efficiently.
  */
-readonly class MediaRepository implements MemberMediaLookupInterface
+readonly class MediaRepository implements MemberMediaLookupInterface, BurstCandidateLookupInterface, LivePairCandidateLookupInterface
 {
     private int $phashPrefixLength;
 
@@ -220,7 +222,7 @@ SQL;
             ->from(Media::class, 'm')
             ->where('m.noShow = false')
             ->andWhere('m.indexedAt IS NULL OR m.featureVersion < :pipelineVersion')
-            ->setParameter('pipelineVersion', MetadataFeatureVersion::PIPELINE_VERSION)
+            ->setParameter('pipelineVersion', MediaFeatureSchema::PIPELINE_VERSION)
             ->orderBy('m.id', 'ASC')
             ->setMaxResults($maxResults);
 

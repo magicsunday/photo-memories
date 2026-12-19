@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Service\Metadata;
 
+use MagicSunday\Memories\Contract\Metadata\LivePairCandidateLookupInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Metadata\LivePairLinker;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -34,7 +34,7 @@ final class LivePairLinkerTest extends TestCase
             $media->setIsVideo(true);
         });
 
-        $repository = $this->createMock(MediaRepository::class);
+        $repository = $this->createMock(LivePairCandidateLookupInterface::class);
         $repository
             ->expects(self::once())
             ->method('findLivePairCandidate')
@@ -68,7 +68,7 @@ final class LivePairLinkerTest extends TestCase
             $media->setPhash('dddddddddddddddddddddddddddddddd');
         });
 
-        $repository = $this->createMock(MediaRepository::class);
+        $repository = $this->createMock(LivePairCandidateLookupInterface::class);
         $repository->expects(self::never())->method('findLivePairCandidate');
         $repository
             ->expects(self::once())

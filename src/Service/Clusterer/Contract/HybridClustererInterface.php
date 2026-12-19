@@ -12,6 +12,8 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Clusterer\Contract;
 
 use MagicSunday\Memories\Clusterer\ClusterDraft;
+use MagicSunday\Memories\Contract\Clusterer\ClusterBuildProgressCallbackInterface;
+use MagicSunday\Memories\Contract\Clusterer\ProgressHandleInterface;
 use MagicSunday\Memories\Entity\Media;
 
 /**

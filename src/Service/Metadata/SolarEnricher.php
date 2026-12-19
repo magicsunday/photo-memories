@@ -13,9 +13,9 @@ namespace MagicSunday\Memories\Service\Metadata;
 
 use DateTimeImmutable;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Metadata\SolarEventResult;
 use MagicSunday\Memories\Service\Metadata\Support\CaptureTimeResolver;
-use MagicSunday\Memories\Service\Metadata\Support\SolarEventCache;
-use MagicSunday\Memories\Service\Metadata\Support\SolarEventResult;
+use MagicSunday\Memories\Support\ObjectCache;
 
 use function acos;
 use function asin;
@@ -38,14 +38,16 @@ use function sprintf;
  */
 final readonly class SolarEnricher implements SingleMetadataExtractorInterface
 {
-    private SolarEventCache $cache;
+    /** @var ObjectCache<SolarEventResult> */
+    private ObjectCache $cache;
 
+    /** @param ObjectCache<SolarEventResult>|null $cache */
     public function __construct(
         private CaptureTimeResolver $captureTimeResolver,
         private int $goldenMinutes = 60,
-        ?SolarEventCache $cache = null,
+        ?ObjectCache $cache = null,
     ) {
-        $this->cache = $cache ?? new SolarEventCache();
+        $this->cache = $cache ?? new ObjectCache(SolarEventResult::class);
     }
 
     public function supports(string $filepath, Media $media): bool
@@ -71,7 +73,7 @@ final readonly class SolarEnricher implements SingleMetadataExtractorInterface
         $cacheKey  = $this->buildCacheKey($local, $lat, $lon);
         $sunEvents = $this->cache->get($cacheKey);
 
-        if (!$sunEvents instanceof SolarEventResult) {
+        if ($sunEvents === null) {
             $sunEvents = $this->sunTimesUtc($local, $lat, $lon);
             $this->cache->set($cacheKey, $sunEvents);
         }

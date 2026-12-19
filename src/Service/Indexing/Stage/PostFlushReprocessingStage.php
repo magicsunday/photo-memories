@@ -12,10 +12,10 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Indexing\Stage;
 
 use Doctrine\ORM\EntityManagerInterface;
-use MagicSunday\Memories\Repository\MediaRepository;
-use MagicSunday\Memories\Service\Indexing\Contract\FinalizableMediaIngestionStageInterface;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionStageInterface;
+use MagicSunday\Memories\Contract\Indexing\FinalizableMediaIngestionStageInterface;
+use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
+use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Service\Indexing\Support\PersistedMediaTracker;
 use MagicSunday\Memories\Service\Metadata\BurstDetector;
 use MagicSunday\Memories\Service\Metadata\LivePairLinker;
@@ -27,7 +27,7 @@ final readonly class PostFlushReprocessingStage implements MediaIngestionStageIn
 {
     public function __construct(
         private PersistedMediaTracker $persistedMediaTracker,
-        private MediaRepository $mediaRepository,
+        private MemberMediaLookupInterface $mediaLookup,
         private NearDuplicateStage $nearDuplicateStage,
         private BurstDetector $burstDetector,
         private LivePairLinker $livePairLinker,
@@ -48,7 +48,7 @@ final readonly class PostFlushReprocessingStage implements MediaIngestionStageIn
             return;
         }
 
-        $medias = $this->mediaRepository->findByIds($persistedIds);
+        $medias = $this->mediaLookup->findByIds($persistedIds);
 
         if ($medias === []) {
             return;

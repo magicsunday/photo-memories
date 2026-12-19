@@ -14,9 +14,9 @@ namespace MagicSunday\Memories\Service\Feed;
 use DateTimeImmutable;
 use DateTimeZone;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
+use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Feed\MemoryFeedItem;
-use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Clusterer\TitleGeneratorInterface;
 use Stringable;
 
@@ -62,7 +62,7 @@ final readonly class MemoryFeedBuilder implements FeedBuilderInterface
     public function __construct(
         private TitleGeneratorInterface $titleGen,
         private CoverPickerInterface $coverPicker,
-        private MediaRepository $mediaRepo,
+        private MemberMediaLookupInterface $mediaRepo,
         private SeriesHighlightService $seriesHighlightService,
         private float $minScore = 0.35,
         private int $minMembers = 4,

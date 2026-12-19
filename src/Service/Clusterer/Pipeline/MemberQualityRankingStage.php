@@ -12,8 +12,9 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Clusterer\Pipeline;
 
 use MagicSunday\Memories\Clusterer\ClusterDraft;
+use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidationStageInterface;
+use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidationStageInterface;
 use MagicSunday\Memories\Service\Clusterer\Scoring\AbstractClusterScoreHeuristic;
 
 use function array_keys;

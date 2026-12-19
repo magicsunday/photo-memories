@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Integration\Service\Indexing;
 
+use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
 use MagicSunday\Memories\Entity\Enum\TimeSource;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionStageInterface;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Service\Indexing\DefaultMediaIngestionPipeline;
 use MagicSunday\Memories\Service\Indexing\Support\MediaIngestionTelemetryCollector;
 use MagicSunday\Memories\Test\TestCase;

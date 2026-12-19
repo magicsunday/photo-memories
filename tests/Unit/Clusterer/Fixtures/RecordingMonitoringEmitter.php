@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Clusterer\Fixtures;
 
-use MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface;
+use MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface;
 use Stringable;
 
 /**

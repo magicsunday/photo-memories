@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata;
 
 use InvalidArgumentException;
+use MagicSunday\Memories\Contract\Metadata\FaceDetectionBackendInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Support\FaceDetectionBackendInterface;
 use MagicSunday\Memories\Service\Metadata\Support\VideoPosterFrameTrait;
 
 use function is_file;

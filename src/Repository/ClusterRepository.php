@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Repository;
 
 use Doctrine\ORM\EntityManagerInterface;
+use MagicSunday\Memories\Contract\RecentClusterLookupInterface;
 use MagicSunday\Memories\Entity\Cluster;
 
 use function array_unique;
@@ -21,7 +22,7 @@ use function max;
 /**
  * Repository helper to load recently created clusters.
  */
-readonly class ClusterRepository
+readonly class ClusterRepository implements RecentClusterLookupInterface
 {
     public function __construct(private EntityManagerInterface $em)
     {

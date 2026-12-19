@@ -12,9 +12,9 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata;
 
 use InvalidArgumentException;
+use MagicSunday\Memories\Contract\Metadata\ImageAdapterInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Metadata\Support\GdImageToolsTrait;
-use MagicSunday\Memories\Service\Metadata\Support\ImageAdapterInterface;
 use MagicSunday\Memories\Service\Metadata\Support\ImagickImageAdapter;
 use MagicSunday\Memories\Service\Metadata\Support\VideoPosterFrameTrait;
 

@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Metadata\Exif\Processor;
 
+use MagicSunday\Memories\Contract\Metadata\ExifMetadataProcessorInterface;
+use MagicSunday\Memories\Contract\Metadata\ExifValueAccessorInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Exif\Contract\ExifMetadataProcessorInterface;
-use MagicSunday\Memories\Service\Metadata\Exif\Contract\ExifValueAccessorInterface;
-use MagicSunday\Memories\Service\Metadata\Support\MediaFormatGuesser;
+use MagicSunday\Memories\Support\MediaFormatGuesser;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 
 /**

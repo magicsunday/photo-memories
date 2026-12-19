@@ -13,10 +13,10 @@ namespace MagicSunday\Memories\Service\Metadata\Exif\Processor;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use MagicSunday\Memories\Contract\Metadata\ExifMetadataProcessorInterface;
+use MagicSunday\Memories\Contract\Metadata\ExifValueAccessorInterface;
 use MagicSunday\Memories\Entity\Enum\TimeSource;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Exif\Contract\ExifMetadataProcessorInterface;
-use MagicSunday\Memories\Service\Metadata\Exif\Contract\ExifValueAccessorInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 
 use function abs;

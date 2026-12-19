@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata;
 
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Metadata\MetadataQaInspectionResult;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function array_slice;

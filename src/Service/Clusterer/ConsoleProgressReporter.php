@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Clusterer;
 
 use Closure;
-use MagicSunday\Memories\Service\Clusterer\Contract\ProgressHandleInterface;
-use MagicSunday\Memories\Service\Clusterer\Contract\ProgressReporterInterface;
+use MagicSunday\Memories\Contract\Clusterer\ProgressHandleInterface;
+use MagicSunday\Memories\Contract\Clusterer\ProgressReporterInterface;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\ConsoleSectionOutput;

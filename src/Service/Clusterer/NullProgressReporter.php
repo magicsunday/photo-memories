@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Clusterer;
 
-use MagicSunday\Memories\Service\Clusterer\Contract\ProgressHandleInterface;
-use MagicSunday\Memories\Service\Clusterer\Contract\ProgressReporterInterface;
+use MagicSunday\Memories\Contract\Clusterer\ProgressHandleInterface;
+use MagicSunday\Memories\Contract\Clusterer\ProgressReporterInterface;
 
 /**
  * Class NullProgressReporter.
