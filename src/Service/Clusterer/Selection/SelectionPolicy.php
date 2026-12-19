@@ -13,6 +13,8 @@ namespace MagicSunday\Memories\Service\Clusterer\Selection;
 
 use InvalidArgumentException;
 
+use function array_replace;
+
 /**
  * Immutable value object describing the tunable knobs of the selector.
  */
@@ -211,6 +213,36 @@ final readonly class SelectionPolicy
         return $this->qualityFloor;
     }
 
+    /**
+     * Shared ordered limits for curation summaries and selection diagnostics.
+     *
+     * @return array{
+     *     target_total: int,
+     *     minimum_total: int,
+     *     max_per_day: int|null,
+     *     time_slot_hours: float|null,
+     *     min_spacing_seconds: int,
+     *     phash_min_hamming: int,
+     *     max_per_staypoint: int|null,
+     *     relaxed_max_per_staypoint: int|null,
+     *     quality_floor: float
+     * }
+     */
+    public function selectionLimitsSnapshot(): array
+    {
+        return [
+            'target_total'              => $this->targetTotal,
+            'minimum_total'             => $this->minimumTotal,
+            'max_per_day'               => $this->maxPerDay,
+            'time_slot_hours'           => $this->timeSlotHours,
+            'min_spacing_seconds'       => $this->minSpacingSeconds,
+            'phash_min_hamming'         => $this->phashMinHamming,
+            'max_per_staypoint'         => $this->maxPerStaypoint,
+            'relaxed_max_per_staypoint' => $this->relaxedMaxPerStaypoint,
+            'quality_floor'             => $this->qualityFloor,
+        ];
+    }
+
     public function getVideoBonus(): float
     {
         return $this->videoBonus;
@@ -340,143 +372,24 @@ final readonly class SelectionPolicy
 
     public function withRelaxedSpacing(int $spacing): self
     {
-        return new self(
-            profileKey: $this->profileKey,
-            targetTotal: $this->targetTotal,
-            minimumTotal: $this->minimumTotal,
-            maxPerDay: $this->maxPerDay,
-            timeSlotHours: $this->timeSlotHours,
-            minSpacingSeconds: $spacing,
-            phashMinHamming: $this->phashMinHamming,
-            maxPerStaypoint: $this->maxPerStaypoint,
-            relaxedMaxPerStaypoint: $this->relaxedMaxPerStaypoint,
-            qualityFloor: $this->qualityFloor,
-            videoBonus: $this->videoBonus,
-            faceBonus: $this->faceBonus,
-            selfiePenalty: $this->selfiePenalty,
-            mmrLambda: $this->mmrLambda,
-            mmrSimilarityFloor: $this->mmrSimilarityFloor,
-            mmrSimilarityCap: $this->mmrSimilarityCap,
-            mmrMaxConsideration: $this->mmrMaxConsideration,
-            maxPerYear: $this->maxPerYear,
-            maxPerBucket: $this->maxPerBucket,
-            videoHeavyBonus: $this->videoHeavyBonus,
-            sceneBucketWeights: $this->sceneBucketWeights,
-            coreDayBonus: $this->coreDayBonus,
-            peripheralDayPenalty: $this->peripheralDayPenalty,
-            phashPercentile: $this->phashPercentile,
-            spacingProgressFactor: $this->spacingProgressFactor,
-            cohortPenalty: $this->cohortPenalty,
-            peripheralDayMaxTotal: $this->peripheralDayMaxTotal,
-            peripheralDayHardCap: $this->peripheralDayHardCap,
-            dayQuotas: $this->dayQuotas,
-            dayContext: $this->dayContext,
-            metadata: $this->metadata,
-        );
+        return $this->copyWith(['minSpacingSeconds' => $spacing]);
     }
 
     public function withRelaxedHamming(int $hamming): self
     {
-        return new self(
-            profileKey: $this->profileKey,
-            targetTotal: $this->targetTotal,
-            minimumTotal: $this->minimumTotal,
-            maxPerDay: $this->maxPerDay,
-            timeSlotHours: $this->timeSlotHours,
-            minSpacingSeconds: $this->minSpacingSeconds,
-            phashMinHamming: $hamming,
-            maxPerStaypoint: $this->maxPerStaypoint,
-            relaxedMaxPerStaypoint: $this->relaxedMaxPerStaypoint,
-            qualityFloor: $this->qualityFloor,
-            videoBonus: $this->videoBonus,
-            faceBonus: $this->faceBonus,
-            selfiePenalty: $this->selfiePenalty,
-            mmrLambda: $this->mmrLambda,
-            mmrSimilarityFloor: $this->mmrSimilarityFloor,
-            mmrSimilarityCap: $this->mmrSimilarityCap,
-            mmrMaxConsideration: $this->mmrMaxConsideration,
-            maxPerYear: $this->maxPerYear,
-            maxPerBucket: $this->maxPerBucket,
-            videoHeavyBonus: $this->videoHeavyBonus,
-            sceneBucketWeights: $this->sceneBucketWeights,
-            coreDayBonus: $this->coreDayBonus,
-            peripheralDayPenalty: $this->peripheralDayPenalty,
-            phashPercentile: $this->phashPercentile,
-            spacingProgressFactor: $this->spacingProgressFactor,
-            cohortPenalty: $this->cohortPenalty,
-            peripheralDayMaxTotal: $this->peripheralDayMaxTotal,
-            peripheralDayHardCap: $this->peripheralDayHardCap,
-            dayQuotas: $this->dayQuotas,
-            dayContext: $this->dayContext,
-            metadata: $this->metadata,
-        );
+        return $this->copyWith(['phashMinHamming' => $hamming]);
     }
 
     public function withMaxPerStaypoint(?int $staypointCap): self
     {
-        return new self(
-            profileKey: $this->profileKey,
-            targetTotal: $this->targetTotal,
-            minimumTotal: $this->minimumTotal,
-            maxPerDay: $this->maxPerDay,
-            timeSlotHours: $this->timeSlotHours,
-            minSpacingSeconds: $this->minSpacingSeconds,
-            phashMinHamming: $this->phashMinHamming,
-            maxPerStaypoint: $staypointCap,
-            relaxedMaxPerStaypoint: $this->relaxedMaxPerStaypoint,
-            qualityFloor: $this->qualityFloor,
-            videoBonus: $this->videoBonus,
-            faceBonus: $this->faceBonus,
-            selfiePenalty: $this->selfiePenalty,
-            mmrLambda: $this->mmrLambda,
-            mmrSimilarityFloor: $this->mmrSimilarityFloor,
-            mmrSimilarityCap: $this->mmrSimilarityCap,
-            mmrMaxConsideration: $this->mmrMaxConsideration,
-            maxPerYear: $this->maxPerYear,
-            maxPerBucket: $this->maxPerBucket,
-            videoHeavyBonus: $this->videoHeavyBonus,
-            sceneBucketWeights: $this->sceneBucketWeights,
-            coreDayBonus: $this->coreDayBonus,
-            peripheralDayPenalty: $this->peripheralDayPenalty,
-            phashPercentile: $this->phashPercentile,
-            spacingProgressFactor: $this->spacingProgressFactor,
-            cohortPenalty: $this->cohortPenalty,
-            peripheralDayMaxTotal: $this->peripheralDayMaxTotal,
-            peripheralDayHardCap: $this->peripheralDayHardCap,
-            dayQuotas: $this->dayQuotas,
-            dayContext: $this->dayContext,
-            metadata: $this->metadata,
-        );
+        return $this->copyWith(['maxPerStaypoint' => $staypointCap]);
     }
 
     public function withoutCaps(): self
     {
-        return new self(
-            profileKey: $this->profileKey,
-            targetTotal: $this->targetTotal,
-            minimumTotal: $this->minimumTotal,
-            maxPerDay: null,
-            timeSlotHours: $this->timeSlotHours,
-            minSpacingSeconds: $this->minSpacingSeconds,
-            phashMinHamming: $this->phashMinHamming,
-            maxPerStaypoint: null,
-            relaxedMaxPerStaypoint: null,
-            qualityFloor: $this->qualityFloor,
-            videoBonus: $this->videoBonus,
-            faceBonus: $this->faceBonus,
-            selfiePenalty: $this->selfiePenalty,
-            videoHeavyBonus: $this->videoHeavyBonus,
-            sceneBucketWeights: $this->sceneBucketWeights,
-            coreDayBonus: $this->coreDayBonus,
-            peripheralDayPenalty: $this->peripheralDayPenalty,
-            phashPercentile: $this->phashPercentile,
-            spacingProgressFactor: $this->spacingProgressFactor,
-            cohortPenalty: $this->cohortPenalty,
-            peripheralDayMaxTotal: $this->peripheralDayMaxTotal,
-            peripheralDayHardCap: $this->peripheralDayHardCap,
-            dayQuotas: $this->dayQuotas,
-            dayContext: $this->dayContext,
-            metadata: $this->metadata,
+        return $this->copyWith(
+            ['maxPerDay' => null, 'maxPerStaypoint' => null, 'relaxedMaxPerStaypoint' => null],
+            restoreDefaultRanking: true,
         );
     }
 
@@ -490,38 +403,75 @@ final readonly class SelectionPolicy
         ?int $peripheralDayMaxTotal = null,
         ?int $peripheralDayHardCap = null,
     ): self {
-        return new self(
-            profileKey: $this->profileKey,
-            targetTotal: $this->targetTotal,
-            minimumTotal: $this->minimumTotal,
-            maxPerDay: $this->maxPerDay,
-            timeSlotHours: $this->timeSlotHours,
-            minSpacingSeconds: $this->minSpacingSeconds,
-            phashMinHamming: $this->phashMinHamming,
-            maxPerStaypoint: $this->maxPerStaypoint,
-            relaxedMaxPerStaypoint: $this->relaxedMaxPerStaypoint,
-            qualityFloor: $this->qualityFloor,
-            videoBonus: $this->videoBonus,
-            faceBonus: $this->faceBonus,
-            selfiePenalty: $this->selfiePenalty,
-            mmrLambda: $this->mmrLambda,
-            mmrSimilarityFloor: $this->mmrSimilarityFloor,
-            mmrSimilarityCap: $this->mmrSimilarityCap,
-            mmrMaxConsideration: $this->mmrMaxConsideration,
-            maxPerYear: $this->maxPerYear,
-            maxPerBucket: $this->maxPerBucket,
-            videoHeavyBonus: $this->videoHeavyBonus,
-            sceneBucketWeights: $this->sceneBucketWeights,
-            coreDayBonus: $this->coreDayBonus,
-            peripheralDayPenalty: $this->peripheralDayPenalty,
-            phashPercentile: $this->phashPercentile,
-            spacingProgressFactor: $this->spacingProgressFactor,
-            cohortPenalty: $this->cohortPenalty,
-            peripheralDayMaxTotal: $peripheralDayMaxTotal ?? $this->peripheralDayMaxTotal,
-            peripheralDayHardCap: $peripheralDayHardCap ?? $this->peripheralDayHardCap,
-            dayQuotas: $dayQuotas,
-            dayContext: $dayContext,
-            metadata: $this->metadata,
-        );
+        return $this->copyWith([
+            'dayQuotas'             => $dayQuotas,
+            'dayContext'            => $dayContext,
+            'peripheralDayMaxTotal' => $peripheralDayMaxTotal ?? $this->peripheralDayMaxTotal,
+            'peripheralDayHardCap'  => $peripheralDayHardCap ?? $this->peripheralDayHardCap,
+        ]);
+    }
+
+    /**
+     * @param array{
+     *     minSpacingSeconds?: int,
+     *     phashMinHamming?: int,
+     *     maxPerDay?: int|null,
+     *     maxPerStaypoint?: int|null,
+     *     relaxedMaxPerStaypoint?: int|null,
+     *     dayQuotas?: array<string, int>,
+     *     dayContext?: array<string, array{score:float,category:string,duration:int|null,metrics:array<string,float>}>,
+     *     peripheralDayMaxTotal?: int|null,
+     *     peripheralDayHardCap?: int|null
+     * } $overrides
+     */
+    private function copyWith(array $overrides, bool $restoreDefaultRanking = false): self
+    {
+        $parameters = [
+            'profileKey'             => $this->profileKey,
+            'targetTotal'            => $this->targetTotal,
+            'minimumTotal'           => $this->minimumTotal,
+            'maxPerDay'              => $this->maxPerDay,
+            'timeSlotHours'          => $this->timeSlotHours,
+            'minSpacingSeconds'      => $this->minSpacingSeconds,
+            'phashMinHamming'        => $this->phashMinHamming,
+            'maxPerStaypoint'        => $this->maxPerStaypoint,
+            'relaxedMaxPerStaypoint' => $this->relaxedMaxPerStaypoint,
+            'qualityFloor'           => $this->qualityFloor,
+            'videoBonus'             => $this->videoBonus,
+            'faceBonus'              => $this->faceBonus,
+            'selfiePenalty'          => $this->selfiePenalty,
+            'mmrLambda'              => $this->mmrLambda,
+            'mmrSimilarityFloor'     => $this->mmrSimilarityFloor,
+            'mmrSimilarityCap'       => $this->mmrSimilarityCap,
+            'mmrMaxConsideration'    => $this->mmrMaxConsideration,
+            'maxPerYear'             => $this->maxPerYear,
+            'maxPerBucket'           => $this->maxPerBucket,
+            'videoHeavyBonus'        => $this->videoHeavyBonus,
+            'sceneBucketWeights'     => $this->sceneBucketWeights,
+            'coreDayBonus'           => $this->coreDayBonus,
+            'peripheralDayPenalty'   => $this->peripheralDayPenalty,
+            'phashPercentile'        => $this->phashPercentile,
+            'spacingProgressFactor'  => $this->spacingProgressFactor,
+            'cohortPenalty'          => $this->cohortPenalty,
+            'peripheralDayMaxTotal'  => $this->peripheralDayMaxTotal,
+            'peripheralDayHardCap'   => $this->peripheralDayHardCap,
+            'dayQuotas'              => $this->dayQuotas,
+            'dayContext'             => $this->dayContext,
+            'metadata'               => $this->metadata,
+        ];
+
+        if ($restoreDefaultRanking) {
+            // The uncapped policy uses the constructor's MMR and year/bucket defaults.
+            unset(
+                $parameters['mmrLambda'],
+                $parameters['mmrSimilarityFloor'],
+                $parameters['mmrSimilarityCap'],
+                $parameters['mmrMaxConsideration'],
+                $parameters['maxPerYear'],
+                $parameters['maxPerBucket'],
+            );
+        }
+
+        return new self(...array_replace($parameters, $overrides));
     }
 }

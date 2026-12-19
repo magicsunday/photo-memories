@@ -13,7 +13,7 @@ namespace MagicSunday\Memories\Clusterer\DaySummaryStage;
 
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\DaySummaryStageInterface;
-use MagicSunday\Memories\Clusterer\Support\PersonSignatureHelper;
+use MagicSunday\Memories\Model\Clusterer\PersonSignatureHelper;
 
 use function array_keys;
 use function count;

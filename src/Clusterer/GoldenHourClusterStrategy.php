@@ -14,35 +14,24 @@ namespace MagicSunday\Memories\Clusterer;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterLocationMetadataTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\LocalTimeHelper;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterDraftEnrichmentTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
+use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
+use MagicSunday\Memories\Clusterer\Service\LocalTimeHelper;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Utility\LocationHelper;
 
-use function array_values;
 use function assert;
-use function count;
 use function in_array;
 use function is_array;
-use function str_contains;
-use function strtolower;
-use function usort;
 
 /**
  * Heuristic "Golden Hour" clusters around morning/evening hours.
  */
 final readonly class GoldenHourClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use ContextualClusterBridgeTrait;
-    use MediaFilterTrait;
-    use ClusterBuildHelperTrait;
-    use ClusterLocationMetadataTrait;
-    use ProgressAwareClusterTrait;
+    use DefaultClusterProgressTrait;
+    use ClusterDraftEnrichmentTrait;
 
     private ClusterQualityAggregator $qualityAggregator;
 
@@ -114,39 +103,7 @@ final readonly class GoldenHourClusterStrategy implements ClusterStrategyInterfa
             }
         );
 
-        if (count($cand) < $this->minItemsPerRun) {
-            return [];
-        }
-
-        usort($cand, static fn (Media $a, Media $b): int => $a->getTakenAt() <=> $b->getTakenAt());
-
-        /** @var list<list<Media>> $runs */
-        $runs = [];
-        /** @var list<Media> $buf */
-        $buf    = [];
-        $lastTs = null;
-
-        foreach ($cand as $m) {
-            $takenAt = $m->getTakenAt();
-
-            if (!$takenAt instanceof DateTimeImmutable) {
-                continue;
-            }
-
-            $ts = $takenAt->getTimestamp();
-
-            if ($lastTs !== null && ($ts - $lastTs) > $this->sessionGapSeconds) {
-                $runs[] = $buf;
-                $buf    = [];
-            }
-
-            $buf[]  = $m;
-            $lastTs = $ts;
-        }
-
-        $runs[] = $buf;
-
-        $eligibleRuns = $this->filterListsByMinItems($runs, $this->minItemsPerRun);
+        $eligibleRuns = $this->groupTimestampedRuns($cand, $this->sessionGapSeconds, $this->minItemsPerRun);
 
         /** @var list<ClusterDraft> $out */
         $out = [];
@@ -154,7 +111,7 @@ final readonly class GoldenHourClusterStrategy implements ClusterStrategyInterfa
         foreach ($eligibleRuns as $run) {
             $centroid  = $this->computeCentroid($run);
             $time      = $this->computeTimeRange($run);
-            $sceneTags = $this->collectSceneTags($run);
+            $sceneTags = $this->collectSceneTagsMatchingKeywords($run, ['sunset', 'sunrise', 'dawn', 'dusk', 'golden']);
 
             $params = [
                 'time_range' => $time,
@@ -193,58 +150,5 @@ final readonly class GoldenHourClusterStrategy implements ClusterStrategyInterfa
         }
 
         return $out;
-    }
-
-    /**
-     * @param list<Media> $run
-     *
-     * @return list<array{label: string, score: float}>
-     */
-    private function collectSceneTags(array $run): array
-    {
-        $keywords  = ['sunset', 'sunrise', 'dawn', 'dusk', 'golden'];
-        $collected = [];
-
-        foreach ($run as $media) {
-            $tags = $media->getSceneTags();
-
-            if (!is_array($tags)) {
-                continue;
-            }
-
-            foreach ($tags as $tag) {
-                $label = $tag['label'];
-                $score = $tag['score'];
-
-                $normalized = strtolower($label);
-                $matches    = array_any($keywords, fn (string $keyword): bool => str_contains($normalized, $keyword));
-
-                if ($matches === false) {
-                    continue;
-                }
-
-                if (!isset($collected[$label]) || $collected[$label]['score'] < $score) {
-                    $collected[$label] = ['label' => $label, 'score' => $score];
-                }
-            }
-        }
-
-        return array_values($collected);
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

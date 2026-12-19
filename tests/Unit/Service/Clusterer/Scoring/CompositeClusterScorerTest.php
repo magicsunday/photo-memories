@@ -16,7 +16,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\QueryBuilder;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
 use MagicSunday\Memories\Contract\Clusterer\ClusterBuildProgressCallbackInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Clusterer\Scoring\ClusterScoreHeuristicInterface;
@@ -48,21 +48,7 @@ final class CompositeClusterScorerTest extends TestCase
     {
         $mediaMap = $this->createMediaFixtures();
 
-        $entityManager = self::createStub(EntityManagerInterface::class);
-        $queryBuilder  = self::getStubBuilder(QueryBuilder::class)
-            ->disableOriginalConstructor()
-            ->getStub();
-        $query = self::getStubBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->getStub();
-
-        $entityManager->method('createQueryBuilder')->willReturn($queryBuilder);
-        $queryBuilder->method('select')->willReturnSelf();
-        $queryBuilder->method('from')->willReturnSelf();
-        $queryBuilder->method('where')->willReturnSelf();
-        $queryBuilder->method('setParameter')->willReturnSelf();
-        $queryBuilder->method('getQuery')->willReturn($query);
-        $query->method('getResult')->willReturn(array_values($mediaMap));
+        $entityManager = $this->createEntityManagerReturningMedia($mediaMap);
 
         $now = (new DateTimeImmutable('2024-06-01 00:00:00'))->getTimestamp();
 
@@ -237,21 +223,7 @@ final class CompositeClusterScorerTest extends TestCase
     {
         $mediaMap = $this->createMediaFixtures();
 
-        $entityManager = self::createStub(EntityManagerInterface::class);
-        $queryBuilder  = self::getStubBuilder(QueryBuilder::class)
-            ->disableOriginalConstructor()
-            ->getStub();
-        $query = self::getStubBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->getStub();
-
-        $entityManager->method('createQueryBuilder')->willReturn($queryBuilder);
-        $queryBuilder->method('select')->willReturnSelf();
-        $queryBuilder->method('from')->willReturnSelf();
-        $queryBuilder->method('where')->willReturnSelf();
-        $queryBuilder->method('setParameter')->willReturnSelf();
-        $queryBuilder->method('getQuery')->willReturn($query);
-        $query->method('getResult')->willReturn(array_values($mediaMap));
+        $entityManager = $this->createEntityManagerReturningMedia($mediaMap);
 
         $heuristics = [
             new class implements ClusterScoreHeuristicInterface {
@@ -556,5 +528,29 @@ final class CompositeClusterScorerTest extends TestCase
                 },
             ),
         ];
+    }
+
+    /**
+     * @param array<int, Media> $mediaMap
+     */
+    private function createEntityManagerReturningMedia(array $mediaMap): EntityManagerInterface
+    {
+        $entityManager = self::createStub(EntityManagerInterface::class);
+        $queryBuilder  = self::getStubBuilder(QueryBuilder::class)
+            ->disableOriginalConstructor()
+            ->getStub();
+        $query = self::getStubBuilder(Query::class)
+            ->disableOriginalConstructor()
+            ->getStub();
+
+        $entityManager->method('createQueryBuilder')->willReturn($queryBuilder);
+        $queryBuilder->method('select')->willReturnSelf();
+        $queryBuilder->method('from')->willReturnSelf();
+        $queryBuilder->method('where')->willReturnSelf();
+        $queryBuilder->method('setParameter')->willReturnSelf();
+        $queryBuilder->method('getQuery')->willReturn($query);
+        $query->method('getResult')->willReturn(array_values($mediaMap));
+
+        return $entityManager;
     }
 }

@@ -14,12 +14,12 @@ namespace MagicSunday\Memories\Clusterer;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterBuildHelperTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
+use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
+use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Clusterer\PoiDraftParams;
 use MagicSunday\Memories\Utility\LocationHelper;
 use MagicSunday\Memories\Utility\MediaMath;
 
@@ -35,10 +35,9 @@ use function sprintf;
  */
 final readonly class SignificantPlaceClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use ContextualClusterBridgeTrait;
+    use DefaultClusterProgressTrait;
     use MediaFilterTrait;
     use ClusterBuildHelperTrait;
-    use ProgressAwareClusterTrait;
 
     private ClusterQualityAggregator $qualityAggregator;
 
@@ -144,21 +143,7 @@ final readonly class SignificantPlaceClusterStrategy implements ClusterStrategyI
 
             $poi = $this->locHelper->majorityPoiContext($list);
 
-            if ($poi !== null) {
-                $params['poi_label'] = $poi['label'];
-
-                if ($poi['categoryKey'] !== null) {
-                    $params['poi_category_key'] = $poi['categoryKey'];
-                }
-
-                if ($poi['categoryValue'] !== null) {
-                    $params['poi_category_value'] = $poi['categoryValue'];
-                }
-
-                if ($poi['tags'] !== []) {
-                    $params['poi_tags'] = $poi['tags'];
-                }
-            }
+            $params = PoiDraftParams::append($params, $poi);
 
             $tagMetadata = $this->collectDominantTags($list);
             $sceneTags   = $tagMetadata['scene_tags'] ?? null;
@@ -202,21 +187,5 @@ final readonly class SignificantPlaceClusterStrategy implements ClusterStrategyI
         $rlon = $gd * floor($lon / $gd);
 
         return sprintf('%.4f,%.4f', $rlat, $rlon);
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

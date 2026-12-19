@@ -24,6 +24,7 @@ use MagicSunday\Memories\Feed\MemoryFeedItem;
 use MagicSunday\Memories\Http\Request;
 use MagicSunday\Memories\Http\Response\BinaryFileResponse;
 use MagicSunday\Memories\Http\Response\JsonResponse;
+use MagicSunday\Memories\Model\Clusterer\ClusterEntityToDraftMapper;
 use MagicSunday\Memories\Repository\ClusterRepository;
 use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Feed\AlgorithmLabelProvider;
@@ -39,7 +40,7 @@ use MagicSunday\Memories\Service\Slideshow\SlideshowVideoManagerInterface;
 use MagicSunday\Memories\Service\Slideshow\SlideshowVideoStatus;
 use MagicSunday\Memories\Service\Slideshow\TransitionSequenceGenerator;
 use MagicSunday\Memories\Service\Thumbnail\ThumbnailServiceInterface;
-use MagicSunday\Memories\Support\ClusterEntityToDraftMapper;
+use MagicSunday\Memories\Support\ScalarText;
 use RuntimeException;
 use Stringable;
 
@@ -202,7 +203,7 @@ final class FeedController
         $transitions = [];
 
         foreach ($this->slideshowTransitions as $transition) {
-            $normalizedTransition = $this->normalizeScalarString($transition);
+            $normalizedTransition = ScalarText::trimOrNull($transition);
 
             if ($normalizedTransition === null) {
                 continue;
@@ -213,7 +214,7 @@ final class FeedController
 
         $this->slideshowTransitions = $transitions;
 
-        $this->slideshowMusic = $this->normalizeScalarString($this->slideshowMusic);
+        $this->slideshowMusic = ScalarText::trimOrNull($this->slideshowMusic);
 
         if ($this->spaTimelineMonths < 1) {
             $this->spaTimelineMonths = 6;
@@ -550,7 +551,7 @@ final class FeedController
         $result = [];
 
         foreach ($tokens as $token) {
-            $trimmed = $this->normalizeScalarString($token);
+            $trimmed = ScalarText::trimOrNull($token);
 
             if ($trimmed === null) {
                 continue;
@@ -714,7 +715,7 @@ final class FeedController
 
     private function normalizeBoolean(string|int|float|Stringable|null $value): ?bool
     {
-        $normalized = $this->normalizeScalarString($value);
+        $normalized = ScalarText::trimOrNull($value);
 
         if ($normalized === null) {
             return null;
@@ -757,7 +758,7 @@ final class FeedController
 
     private function normalizeString(string|int|float|Stringable|null $value): ?string
     {
-        return $this->normalizeScalarString($value);
+        return ScalarText::trimOrNull($value);
     }
 
     private function normalizeWidth(?string $value): int
@@ -791,14 +792,14 @@ final class FeedController
 
         if ($header !== null) {
             foreach (explode(',', $header) as $segment) {
-                $trimmed = $this->normalizeScalarString($segment);
+                $trimmed = ScalarText::trimOrNull($segment);
 
                 if ($trimmed === null) {
                     continue;
                 }
 
                 $parts    = explode(';', $trimmed);
-                $language = $this->normalizeScalarString($parts[0]);
+                $language = ScalarText::trimOrNull($parts[0]);
 
                 if ($language === null) {
                     continue;
@@ -1080,7 +1081,7 @@ final class FeedController
             $mediaIds[] = $mediaId;
 
             $thumbnail    = $entry['thumbnail'] ?? null;
-            $imagePaths[] = $this->normalizeScalarString($thumbnail) ?? '';
+            $imagePaths[] = ScalarText::trimOrNull($thumbnail) ?? '';
         }
 
         if ($mediaIds === []) {
@@ -1117,7 +1118,7 @@ final class FeedController
 
             ++$transitionIndex;
 
-            $beschreibung = $this->normalizeScalarString($entry['beschreibung'] ?? null);
+            $beschreibung = ScalarText::trimOrNull($entry['beschreibung'] ?? null);
 
             if ($beschreibung !== null) {
                 $slide['beschreibung'] = $beschreibung;
@@ -1189,7 +1190,7 @@ final class FeedController
             return null;
         }
 
-        return $this->normalizeScalarString($transition);
+        return ScalarText::trimOrNull($transition);
     }
 
     private function buildThumbnailUrl(int $mediaId, int $width, string $baseUrl): string
@@ -1370,7 +1371,7 @@ final class FeedController
         }
 
         if ($location === null) {
-            $trimmedPlace = $this->normalizeScalarString($clusterParams['place'] ?? null);
+            $trimmedPlace = ScalarText::trimOrNull($clusterParams['place'] ?? null);
 
             if ($trimmedPlace !== null) {
                 $location = $trimmedPlace;
@@ -1418,7 +1419,7 @@ final class FeedController
         $result = [];
 
         foreach ($values as $value) {
-            $trimmed = $this->normalizeScalarString($value);
+            $trimmed = ScalarText::trimOrNull($value);
 
             if ($trimmed === null) {
                 continue;
@@ -1454,7 +1455,7 @@ final class FeedController
                 continue;
             }
 
-            $trimmed = $this->normalizeScalarString($tag['label'] ?? null);
+            $trimmed = ScalarText::trimOrNull($tag['label'] ?? null);
 
             if ($trimmed === null) {
                 continue;
@@ -1636,7 +1637,7 @@ final class FeedController
         $placeParts = [];
 
         foreach (['place', 'place_city', 'place_region', 'place_country'] as $key) {
-            $trimmed = $this->normalizeScalarString($params[$key] ?? null);
+            $trimmed = ScalarText::trimOrNull($params[$key] ?? null);
 
             if ($trimmed === null) {
                 continue;
@@ -1652,7 +1653,7 @@ final class FeedController
         }
 
         $poiLabel           = $params['poi_label'] ?? null;
-        $normalizedPoiLabel = $this->normalizeScalarString($poiLabel);
+        $normalizedPoiLabel = ScalarText::trimOrNull($poiLabel);
 
         if ($normalizedPoiLabel !== null) {
             $context['poi'] = $normalizedPoiLabel;
@@ -1666,7 +1667,7 @@ final class FeedController
                     continue;
                 }
 
-                $trimmed = $this->normalizeScalarString($tag['label'] ?? null);
+                $trimmed = ScalarText::trimOrNull($tag['label'] ?? null);
 
                 if ($trimmed === null) {
                     continue;
@@ -1684,7 +1685,7 @@ final class FeedController
             $keywords = [];
 
             foreach ($params['keywords'] as $keyword) {
-                $trimmed = $this->normalizeScalarString($keyword);
+                $trimmed = ScalarText::trimOrNull($keyword);
 
                 if ($trimmed === null) {
                     continue;
@@ -2278,7 +2279,7 @@ final class FeedController
         $result = [];
 
         foreach ($values as $value) {
-            $normalized = $this->normalizeScalarString($value);
+            $normalized = ScalarText::trimOrNull($value);
 
             if ($normalized === null) {
                 continue;
@@ -2292,28 +2293,9 @@ final class FeedController
         return $result;
     }
 
-    private function normalizeScalarString(mixed $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        if (is_string($value)) {
-            $trimmed = trim($value);
-        } elseif ($value instanceof Stringable) {
-            $trimmed = trim((string) $value);
-        } elseif (is_int($value) || is_float($value)) {
-            $trimmed = trim((string) $value);
-        } else {
-            return null;
-        }
-
-        return $trimmed === '' ? null : $trimmed;
-    }
-
     private function normalizeStoryboardText(mixed $value): string
     {
-        return $this->normalizeScalarString($value) ?? '';
+        return ScalarText::trimOrNull($value) ?? '';
     }
 
     /**
@@ -2396,7 +2378,7 @@ final class FeedController
                     continue;
                 }
 
-                $trimmed = $this->normalizeScalarString($value);
+                $trimmed = ScalarText::trimOrNull($value);
 
                 if ($trimmed === null) {
                     continue;
@@ -2423,14 +2405,14 @@ final class FeedController
         $result = [];
 
         $serviceWorker           = $config['service_worker'] ?? null;
-        $normalizedServiceWorker = $this->normalizeScalarString($serviceWorker);
+        $normalizedServiceWorker = ScalarText::trimOrNull($serviceWorker);
 
         if ($normalizedServiceWorker !== null) {
             $result['service_worker'] = $normalizedServiceWorker;
         }
 
         $scope           = $config['scope'] ?? null;
-        $normalizedScope = $this->normalizeScalarString($scope);
+        $normalizedScope = ScalarText::trimOrNull($scope);
 
         if ($normalizedScope !== null) {
             $result['scope'] = $normalizedScope;
@@ -2456,8 +2438,8 @@ final class FeedController
                     continue;
                 }
 
-                $pattern  = $this->normalizeScalarString($entry['pattern'] ?? null);
-                $strategy = $this->normalizeScalarString($entry['strategy'] ?? null);
+                $pattern  = ScalarText::trimOrNull($entry['pattern'] ?? null);
+                $strategy = ScalarText::trimOrNull($entry['strategy'] ?? null);
 
                 if ($pattern === null) {
                     continue;
@@ -2479,7 +2461,7 @@ final class FeedController
         }
 
         $fallback           = $config['fallback'] ?? null;
-        $normalizedFallback = $this->normalizeScalarString($fallback);
+        $normalizedFallback = ScalarText::trimOrNull($fallback);
 
         if ($normalizedFallback !== null) {
             $result['fallback'] = $normalizedFallback;
@@ -2526,7 +2508,7 @@ final class FeedController
         $result = [];
 
         foreach ($values as $value) {
-            $trimmed = $this->normalizeScalarString($value);
+            $trimmed = ScalarText::trimOrNull($value);
 
             if ($trimmed === null) {
                 continue;

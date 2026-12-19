@@ -18,8 +18,10 @@ use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\RecordingMonitoringEmitter
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use ReflectionMethod;
 use RuntimeException;
 
+use function array_column;
 use function array_fill_keys;
 use function array_map;
 use function array_search;
@@ -130,36 +132,13 @@ final class SlideshowVideoGeneratorTest extends TestCase
             ],
         ];
 
-        $job = new SlideshowJob(
-            'example',
-            '/tmp/example.json',
-            '/tmp/out.mp4',
-            '/tmp/out.lock',
-            '/tmp/out.error',
-            ['/tmp/cover.jpg', '/tmp/second.jpg'],
-            $slides,
-            [],
-            null,
-            null,
-            'Rückblick',
-            '01.01.2024 – 31.01.2024'
-        );
+        $job = $this->createCommandJob('example', $slides, title: 'Rückblick', subtitle: '01.01.2024 – 31.01.2024');
 
         $generator = new SlideshowVideoGenerator();
 
-        $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('buildCommand');
+        $command = $this->buildCommand($generator, $job);
 
-        /** @var list<string> $command */
-        $command = $method->invoke($generator, $job, $job->slides());
-
-        $filterIndex = array_search('-filter_complex', $command, true);
-        self::assertNotFalse($filterIndex);
-
-        $filterComplexIndex = $filterIndex + 1;
-        self::assertArrayHasKey($filterComplexIndex, $command);
-
-        $filterComplex = $command[$filterComplexIndex];
+        $filterComplex = $this->filterGraph($command);
         self::assertStringContainsString('[0:v]split=2[bg0][fg0]', $filterComplex);
         self::assertStringContainsString('gblur=sigma=', $filterComplex);
         self::assertStringContainsString('zoompan=z=', $filterComplex);
@@ -222,19 +201,9 @@ final class SlideshowVideoGeneratorTest extends TestCase
 
         $generator = new SlideshowVideoGenerator();
 
-        $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('buildCommand');
+        $command = $this->buildCommand($generator, $job);
 
-        /** @var list<string> $command */
-        $command = $method->invoke($generator, $job, $job->slides());
-
-        $filterIndex = array_search('-filter_complex', $command, true);
-        self::assertNotFalse($filterIndex);
-
-        $filterComplexIndex = $filterIndex + 1;
-        self::assertArrayHasKey($filterComplexIndex, $command);
-
-        $filterComplex = $command[$filterComplexIndex];
+        $filterComplex = $this->filterGraph($command);
 
         self::assertStringContainsString('zoompan=z=', $filterComplex);
         self::assertStringContainsString(':fps=30:s=1920x1080,scale=ceil(iw/2)*2:ceil(ih/2)*2:flags=lanczos+accurate_rnd+full_chroma_int', $filterComplex);
@@ -279,11 +248,7 @@ final class SlideshowVideoGeneratorTest extends TestCase
 
         $generator = new SlideshowVideoGenerator(beatGridStep: 0.5);
 
-        $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('buildCommand');
-
-        /** @var list<string> $command */
-        $command = $method->invoke($generator, $job, $job->slides());
+        $command = $this->buildCommand($generator, $job);
 
         $filterIndex = array_search('-filter_complex', $command, true);
         self::assertNotFalse($filterIndex);
@@ -463,26 +428,7 @@ final class SlideshowVideoGeneratorTest extends TestCase
 
     public function testResolveFontDirectiveLogsWarningWhenFontFileIsEmpty(): void
     {
-        $emitter = new RecordingMonitoringEmitter();
-
-        $generator = new SlideshowVideoGenerator(
-            fontFile: '   ',
-            fontFamily: 'Roboto',
-            monitoringEmitter: $emitter,
-        );
-
-        $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('resolveFontDirective');
-
-        /** @var string $directive */
-        $directive = $method->invoke($generator);
-
-        self::assertSame("font='Roboto'", $directive);
-        self::assertCount(1, $emitter->events);
-
-        $event = $emitter->events[0];
-        self::assertSame('slideshow.generate', $event['job']);
-        self::assertSame('warning', $event['status']);
+        $event = $this->assertFontFamilyFallback('   ');
         self::assertSame(
             'Keine Schriftdatei angegeben; verwende stattdessen die Schriftfamilie.',
             $event['context']['message'],
@@ -494,26 +440,7 @@ final class SlideshowVideoGeneratorTest extends TestCase
     {
         $fontPath = sprintf('%s/%s.ttf', sys_get_temp_dir(), uniqid('font', true));
 
-        $emitter = new RecordingMonitoringEmitter();
-
-        $generator = new SlideshowVideoGenerator(
-            fontFile: $fontPath,
-            fontFamily: 'Roboto',
-            monitoringEmitter: $emitter,
-        );
-
-        $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('resolveFontDirective');
-
-        /** @var string $directive */
-        $directive = $method->invoke($generator);
-
-        self::assertSame("font='Roboto'", $directive);
-        self::assertCount(1, $emitter->events);
-
-        $event = $emitter->events[0];
-        self::assertSame('slideshow.generate', $event['job']);
-        self::assertSame('warning', $event['status']);
+        $event = $this->assertFontFamilyFallback($fontPath);
         self::assertSame('font_file_unreadable', $event['context']['reason']);
         self::assertSame($fontPath, $event['context']['fontFile']);
         self::assertSame(
@@ -568,11 +495,7 @@ final class SlideshowVideoGeneratorTest extends TestCase
 
         $generator = new SlideshowVideoGenerator();
 
-        $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('buildCommand');
-
-        /** @var list<string> $command */
-        $command = $method->invoke($generator, $job, $job->slides());
+        $command = $this->buildCommand($generator, $job);
 
         $durationIndex = array_search('-t', $command, true);
         self::assertNotFalse($durationIndex);
@@ -610,34 +533,13 @@ final class SlideshowVideoGeneratorTest extends TestCase
                 ],
             ];
 
-            $job = new SlideshowJob(
-                'orientation',
-                '/tmp/example.json',
-                '/tmp/out.mp4',
-                '/tmp/out.lock',
-                '/tmp/out.error',
-                [$portraitImage, $narrowLandscapeImage, $wideLandscapeImage],
-                $slides,
-                [],
-                null,
-                null,
-            );
+            $job = $this->createCommandJob('orientation', $slides);
 
             $generator = new SlideshowVideoGenerator();
 
-            $reflector = new ReflectionClass($generator);
-            $method    = $reflector->getMethod('buildCommand');
+            $command = $this->buildCommand($generator, $job);
 
-            /** @var list<string> $command */
-            $command = $method->invoke($generator, $job, $job->slides());
-
-            $filterIndex = array_search('-filter_complex', $command, true);
-            self::assertNotFalse($filterIndex);
-
-            $filterComplexIndex = $filterIndex + 1;
-            self::assertArrayHasKey($filterComplexIndex, $command);
-
-            $filterComplex = $command[$filterComplexIndex];
+            $filterComplex = $this->filterGraph($command);
 
             self::assertSame(1, preg_match('/\\[bg0\]([^;\[]+)\\[bg0out\]/', $filterComplex, $portraitMatch));
             self::assertSame(1, preg_match('/\\[bg1\]([^;\[]+)\\[bg1out\]/', $filterComplex, $narrowLandscapeMatch));
@@ -692,66 +594,19 @@ final class SlideshowVideoGeneratorTest extends TestCase
                 ],
             ];
 
-            $job = new SlideshowJob(
-                'portrait-ken-burns',
-                '/tmp/example.json',
-                '/tmp/out.mp4',
-                '/tmp/out.lock',
-                '/tmp/out.error',
-                [$coverImage, $portraitImage],
-                $slides,
-                [],
-                null,
-                null,
-            );
+            $job = $this->createCommandJob('portrait-ken-burns', $slides);
 
             $generator = new SlideshowVideoGenerator(
                 kenBurnsEnabled: true,
             );
 
-            $reflector = new ReflectionClass($generator);
-            $method    = $reflector->getMethod('buildCommand');
+            $command = $this->buildCommand($generator, $job);
 
-            /** @var list<string> $command */
-            $command = $method->invoke($generator, $job, $job->slides());
-
-            $filterIndex = array_search('-filter_complex', $command, true);
-            self::assertNotFalse($filterIndex);
-
-            $filterComplexIndex = $filterIndex + 1;
-            self::assertArrayHasKey($filterComplexIndex, $command);
-
-            $filterComplex = $command[$filterComplexIndex];
+            $filterComplex = $this->filterGraph($command);
 
             self::assertStringContainsString("zoompan=z='progress=min(on/90\\,1);ease=", $filterComplex);
             self::assertStringContainsString('if(lt(iw/ih', $filterComplex);
-            $panXMatch = [];
-            self::assertSame(
-                1,
-                preg_match(
-                    '#clip\(\(iw-\(iw/zoom\)\)/2 \+ (?P<panX>-?\d+\.\d+)\*#',
-                    $filterComplex,
-                    $panXMatch,
-                ),
-            );
-
-            $panYMatch = [];
-            self::assertSame(
-                1,
-                preg_match(
-                    '#clip\(\(ih-\(ih/zoom\)\)/2 \+ (?P<panY>-?\d+\.\d+)\*#',
-                    $filterComplex,
-                    $panYMatch,
-                ),
-            );
-
-            $panX = (float) $panXMatch['panX'];
-            $panY = (float) $panYMatch['panY'];
-
-            self::assertGreaterThanOrEqual(-0.05, $panX);
-            self::assertLessThanOrEqual(0.05, $panX);
-            self::assertGreaterThanOrEqual(-0.05, $panY);
-            self::assertLessThanOrEqual(0.05, $panY);
+            $this->assertSubtlePan($filterComplex);
         } finally {
             @unlink($coverImage);
             @unlink($portraitImage);
@@ -882,34 +737,13 @@ final class SlideshowVideoGeneratorTest extends TestCase
             ],
         ];
 
-        $job = new SlideshowJob(
-            'audio-fade',
-            '/tmp/example.json',
-            '/tmp/out.mp4',
-            '/tmp/out.lock',
-            '/tmp/out.error',
-            ['/tmp/cover.jpg', '/tmp/second.jpg'],
-            $slides,
-            [],
-            null,
-            '/tmp/music.mp3',
-        );
+        $job = $this->createCommandJob('audio-fade', $slides, audioTrack: '/tmp/music.mp3');
 
         $generator = new SlideshowVideoGenerator();
 
-        $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('buildCommand');
+        $command = $this->buildCommand($generator, $job);
 
-        /** @var list<string> $command */
-        $command = $method->invoke($generator, $job, $job->slides());
-
-        $filterIndex = array_search('-filter_complex', $command, true);
-        self::assertNotFalse($filterIndex);
-
-        $filterComplexIndex = $filterIndex + 1;
-        self::assertArrayHasKey($filterComplexIndex, $command);
-
-        $filterComplex = $command[$filterComplexIndex];
+        $filterComplex = $this->filterGraph($command);
         self::assertStringContainsString(
             '[2:a:0]dynaudnorm=f=250,alimiter=level_in=0:level_out=-14:limit=-1:attack=5:release=50,' .
             'aformat=sample_rates=48000:sample_fmts=fltp:channel_layouts=stereo,afade=in:st=0:d=1,afade=out:st=duration-1:d=1[aout]',
@@ -950,34 +784,13 @@ final class SlideshowVideoGeneratorTest extends TestCase
             ],
         ];
 
-        $job = new SlideshowJob(
-            'short-runtime-audio-fade',
-            '/tmp/example.json',
-            '/tmp/out.mp4',
-            '/tmp/out.lock',
-            '/tmp/out.error',
-            ['/tmp/cover.jpg'],
-            $slides,
-            [],
-            null,
-            '/tmp/music.mp3',
-        );
+        $job = $this->createCommandJob('short-runtime-audio-fade', $slides, audioTrack: '/tmp/music.mp3');
 
         $generator = new SlideshowVideoGenerator();
 
-        $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('buildCommand');
+        $command = $this->buildCommand($generator, $job);
 
-        /** @var list<string> $command */
-        $command = $method->invoke($generator, $job, $job->slides());
-
-        $filterIndex = array_search('-filter_complex', $command, true);
-        self::assertNotFalse($filterIndex);
-
-        $filterComplexIndex = $filterIndex + 1;
-        self::assertArrayHasKey($filterComplexIndex, $command);
-
-        $filterComplex = $command[$filterComplexIndex];
+        $filterComplex = $this->filterGraph($command);
 
         self::assertStringContainsString(
             '[1:a:0]dynaudnorm=f=250,alimiter=level_in=0:level_out=-14:limit=-1:attack=5:release=50,' .
@@ -1014,26 +827,13 @@ final class SlideshowVideoGeneratorTest extends TestCase
         $transitionDuration = 1.0;
         $customTransitions  = [0.5, 2.0];
 
-        $job = new SlideshowJob(
-            'timeline-audio-fade',
-            '/tmp/example.json',
-            '/tmp/out.mp4',
-            '/tmp/out.lock',
-            '/tmp/out.error',
-            ['/tmp/cover.jpg', '/tmp/second.jpg', '/tmp/third.jpg'],
-            $slides,
-            $customTransitions,
-            $transitionDuration,
-            '/tmp/music.mp3',
-        );
+        $job = $this->createCommandJob('timeline-audio-fade', $slides, $customTransitions, $transitionDuration, '/tmp/music.mp3');
 
         $generator = new SlideshowVideoGenerator();
 
         $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('buildCommand');
 
-        /** @var list<string> $command */
-        $command = $method->invoke($generator, $job, $job->slides());
+        $command = $this->buildCommand($generator, $job);
 
         $filterIndex = array_search('-filter_complex', $command, true);
         self::assertNotFalse($filterIndex);
@@ -1245,18 +1045,7 @@ final class SlideshowVideoGeneratorTest extends TestCase
             ],
         ];
 
-        $job = new SlideshowJob(
-            'ken-burns',
-            '/tmp/example.json',
-            '/tmp/out.mp4',
-            '/tmp/out.lock',
-            '/tmp/out.error',
-            ['/tmp/cover.jpg', '/tmp/second.jpg'],
-            $slides,
-            [],
-            null,
-            null,
-        );
+        $job = $this->createCommandJob('ken-burns', $slides);
 
         $generator = new SlideshowVideoGenerator(
             kenBurnsEnabled: true,
@@ -1264,49 +1053,13 @@ final class SlideshowVideoGeneratorTest extends TestCase
             zoomEnd: 1.3,
         );
 
-        $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('buildCommand');
+        $command = $this->buildCommand($generator, $job);
 
-        /** @var list<string> $command */
-        $command = $method->invoke($generator, $job, $job->slides());
-
-        $filterIndex = array_search('-filter_complex', $command, true);
-        self::assertNotFalse($filterIndex);
-
-        $filterComplexIndex = $filterIndex + 1;
-        self::assertArrayHasKey($filterComplexIndex, $command);
-
-        $filterComplex = $command[$filterComplexIndex];
+        $filterComplex = $this->filterGraph($command);
 
         self::assertStringContainsString("zoompan=z='progress=min(on/120\\,1);ease=", $filterComplex);
         self::assertStringContainsString('if(lt(iw/ih', $filterComplex);
-        $panXMatch = [];
-        self::assertSame(
-            1,
-            preg_match(
-                '#clip\(\(iw-\(iw/zoom\)\)/2 \+ (?P<panX>-?\d+\.\d+)\*#',
-                $filterComplex,
-                $panXMatch,
-            ),
-        );
-
-        $panYMatch = [];
-        self::assertSame(
-            1,
-            preg_match(
-                '#clip\(\(ih-\(ih/zoom\)\)/2 \+ (?P<panY>-?\d+\.\d+)\*#',
-                $filterComplex,
-                $panYMatch,
-            ),
-        );
-
-        $panX = (float) $panXMatch['panX'];
-        $panY = (float) $panYMatch['panY'];
-
-        self::assertGreaterThanOrEqual(-0.05, $panX);
-        self::assertLessThanOrEqual(0.05, $panX);
-        self::assertGreaterThanOrEqual(-0.05, $panY);
-        self::assertLessThanOrEqual(0.05, $panY);
+        $this->assertSubtlePan($filterComplex);
         self::assertStringContainsString(':fps=30', $filterComplex);
         self::assertStringContainsString('scale=ceil(iw/2)*2:ceil(ih/2)*2:flags=lanczos+accurate_rnd+full_chroma_int', $filterComplex);
         self::assertStringNotContainsString('s=ceil(iw/2)*2xceil(ih/2)*2', $filterComplex);
@@ -1409,11 +1162,7 @@ final class SlideshowVideoGeneratorTest extends TestCase
             outroFadeDuration: 1.25,
         );
 
-        $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('buildCommand');
-
-        /** @var list<string> $command */
-        $command = $method->invoke($generator, $job, $job->slides());
+        $command = $this->buildCommand($generator, $job);
 
         $filterIndex = array_search('-filter_complex', $command, true);
         self::assertNotFalse($filterIndex);
@@ -1459,11 +1208,7 @@ final class SlideshowVideoGeneratorTest extends TestCase
             outroFadeDuration: 2.0,
         );
 
-        $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('buildCommand');
-
-        /** @var list<string> $command */
-        $command = $method->invoke($generator, $job, $job->slides());
+        $command = $this->buildCommand($generator, $job);
 
         $filterIndex = array_search('-filter_complex', $command, true);
         self::assertNotFalse($filterIndex);
@@ -1760,10 +1505,8 @@ BASH;
         $generator = new SlideshowVideoGenerator();
 
         $reflector = new ReflectionClass($generator);
-        $method    = $reflector->getMethod('buildCommand');
 
-        /** @var list<string> $command */
-        $command = $method->invoke($generator, $job, $job->slides());
+        $command = $this->buildCommand($generator, $job);
 
         $parsed = $this->parseTransitionsFromCommand($command);
 
@@ -2057,50 +1800,14 @@ BASH;
     {
         $generator = new SlideshowVideoGenerator(backgroundVignetteStrength: 0.5);
 
-        $reflector  = new ReflectionClass($generator);
-        $blurMethod = $reflector->getMethod('buildBlurredSlideFilter');
-
-        $slide = [
-            'image'      => '/tmp/example.jpg',
-            'mediaId'    => 1,
-            'duration'   => 3.0,
-            'transition' => null,
-        ];
-
-        /** @var string $filter */
-        $filter = $blurMethod->invoke($generator, 0, 3.0, 3.0, $slide, null, null);
-
-        $formatMethod = $reflector->getMethod('formatFloat');
-
-        /** @var string $expected */
-        $expected = $formatMethod->invoke($generator, 0.5);
-
-        self::assertStringContainsString(sprintf('vignette=%s', $expected), $filter);
+        $this->assertVignetteStrength($generator, 0.5);
     }
 
     public function testDefaultVignetteStrengthMatchesExpectedIntensity(): void
     {
         $generator = new SlideshowVideoGenerator();
 
-        $reflector  = new ReflectionClass($generator);
-        $blurMethod = $reflector->getMethod('buildBlurredSlideFilter');
-
-        $slide = [
-            'image'      => '/tmp/example.jpg',
-            'mediaId'    => 1,
-            'duration'   => 3.0,
-            'transition' => null,
-        ];
-
-        /** @var string $filter */
-        $filter = $blurMethod->invoke($generator, 0, 3.0, 3.0, $slide, null, null);
-
-        $formatMethod = $reflector->getMethod('formatFloat');
-
-        /** @var string $expected */
-        $expected = $formatMethod->invoke($generator, 0.35);
-
-        self::assertStringContainsString(sprintf('vignette=%s', $expected), $filter);
+        $this->assertVignetteStrength($generator, 0.35);
     }
 
     public function testLinearEasingProducesProgressExpression(): void
@@ -2132,13 +1839,7 @@ BASH;
      */
     private function parseTransitionsFromCommand(array $command): array
     {
-        $filterIndex = array_search('-filter_complex', $command, true);
-        self::assertNotFalse($filterIndex);
-
-        $filterComplexIndex = $filterIndex + 1;
-        self::assertArrayHasKey($filterComplexIndex, $command);
-
-        $filterComplex = $command[$filterComplexIndex];
+        $filterComplex = $this->filterGraph($command);
 
         $matches = [];
         preg_match_all('/xfade=transition=([^:]+):duration=([0-9.]+):offset=([0-9.]+)/', $filterComplex, $matches);
@@ -2154,6 +1855,144 @@ BASH;
             'durations'   => $durations,
             'offsets'     => $offsets,
         ];
+    }
+
+    /**
+     * @param list<array{image:string,mediaId:int|null,duration:float,transition:string|null}> $slides
+     * @param list<float>                                                                      $customTransitions
+     */
+    private function createCommandJob(
+        string $id,
+        array $slides,
+        array $customTransitions = [],
+        ?float $transitionDuration = null,
+        ?string $audioTrack = null,
+        ?string $title = null,
+        ?string $subtitle = null,
+    ): SlideshowJob {
+        return new SlideshowJob(
+            $id,
+            '/tmp/example.json',
+            '/tmp/out.mp4',
+            '/tmp/out.lock',
+            '/tmp/out.error',
+            array_column($slides, 'image'),
+            $slides,
+            $customTransitions,
+            $transitionDuration,
+            $audioTrack,
+            $title,
+            $subtitle,
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function buildCommand(SlideshowVideoGenerator $generator, SlideshowJob $job): array
+    {
+        $method = new ReflectionMethod($generator, 'buildCommand');
+
+        /** @var list<string> $command */
+        $command = $method->invoke($generator, $job, $job->slides());
+
+        return $command;
+    }
+
+    /**
+     * @param list<string> $command
+     */
+    private function filterGraph(array $command): string
+    {
+        $filterIndex = array_search('-filter_complex', $command, true);
+        self::assertNotFalse($filterIndex);
+
+        $filterComplexIndex = $filterIndex + 1;
+        self::assertArrayHasKey($filterComplexIndex, $command);
+
+        return $command[$filterComplexIndex];
+    }
+
+    private function assertSubtlePan(string $filterComplex): void
+    {
+        $panXMatch = [];
+        self::assertSame(
+            1,
+            preg_match(
+                '#clip\(\(iw-\(iw/zoom\)\)/2 \+ (?P<panX>-?\d+\.\d+)\*#',
+                $filterComplex,
+                $panXMatch,
+            ),
+        );
+
+        $panYMatch = [];
+        self::assertSame(
+            1,
+            preg_match(
+                '#clip\(\(ih-\(ih/zoom\)\)/2 \+ (?P<panY>-?\d+\.\d+)\*#',
+                $filterComplex,
+                $panYMatch,
+            ),
+        );
+
+        $panX = (float) $panXMatch['panX'];
+        $panY = (float) $panYMatch['panY'];
+
+        self::assertGreaterThanOrEqual(-0.05, $panX);
+        self::assertLessThanOrEqual(0.05, $panX);
+        self::assertGreaterThanOrEqual(-0.05, $panY);
+        self::assertLessThanOrEqual(0.05, $panY);
+    }
+
+    /**
+     * @return array{job:mixed,status:mixed,context:array<string,mixed>}
+     */
+    private function assertFontFamilyFallback(string $fontPath): array
+    {
+        $emitter = new RecordingMonitoringEmitter();
+
+        $generator = new SlideshowVideoGenerator(
+            fontFile: $fontPath,
+            fontFamily: 'Roboto',
+            monitoringEmitter: $emitter,
+        );
+
+        $method = new ReflectionMethod($generator, 'resolveFontDirective');
+
+        /** @var string $directive */
+        $directive = $method->invoke($generator);
+
+        self::assertSame("font='Roboto'", $directive);
+        self::assertCount(1, $emitter->events);
+
+        $event = $emitter->events[0];
+        self::assertSame('slideshow.generate', $event['job']);
+        self::assertSame('warning', $event['status']);
+
+        return $event;
+    }
+
+    private function assertVignetteStrength(SlideshowVideoGenerator $generator, float $strength): void
+    {
+        $reflector  = new ReflectionClass($generator);
+        $blurMethod = $reflector->getMethod('buildBlurredSlideFilter');
+
+        $slide = [
+            'image'      => '/tmp/example.jpg',
+            'mediaId'    => 1,
+            'duration'   => 3.0,
+            'transition' => null,
+        ];
+
+        /** @var string $filter */
+        $filter = $blurMethod->invoke($generator, 0, 3.0, 3.0, $slide, null, null);
+
+        $formatMethod = $reflector->getMethod('formatFloat');
+
+        /** @var string $expected */
+        $expected = $formatMethod->invoke($generator, $strength);
+
+        self::assertStringContainsString(sprintf('vignette=%s', $expected), $filter);
     }
 
     private function resetTransitionCache(): void

@@ -160,41 +160,6 @@ final class MemberQualityRankingStage extends AbstractClusterScoreHeuristic impl
                 ];
             }
 
-            if ($visibleMembers === []) {
-                $draft->setParam('member_quality', [
-                    'ordered'        => [],
-                    'members'        => [],
-                    'quality_ranked' => [
-                        'ordered' => [],
-                        'members' => [],
-                    ],
-                    'summary' => [
-                        'quality_avg'        => $avgQuality,
-                        'aesthetics_avg'     => $avgAesthetics,
-                        'quality_resolution' => $avgResolution,
-                        'quality_sharpness'  => $avgSharpness,
-                        'quality_iso'        => $avgIso,
-                    ],
-                    'weights' => [
-                        'quality'    => $this->qualityWeight,
-                        'aesthetics' => $this->aestheticWeight,
-                        'duplicates' => [
-                            'phash' => $this->phashPenalty,
-                            'dhash' => $this->dhashPenalty,
-                            'burst' => $this->burstPenalty,
-                        ],
-                    ],
-                ]);
-
-                ++$processed;
-
-                if ($progress !== null && ($processed % 200) === 0) {
-                    $progress($processed, $total);
-                }
-
-                continue;
-            }
-
             $qualityOrdered = $visibleMembers;
             usort($qualityOrdered, static function (int $a, int $b) use ($details, $positions): int {
                 $detailA = $details[(string) $a]['score'] ?? 0.0;

@@ -18,19 +18,15 @@ use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Feed\MemoryFeedItem;
 use MagicSunday\Memories\Http\Controller\FeedController;
 use MagicSunday\Memories\Http\Request;
+use MagicSunday\Memories\Model\Clusterer\ClusterEntityToDraftMapper;
 use MagicSunday\Memories\Repository\ClusterRepository;
 use MagicSunday\Memories\Repository\MediaRepository;
-use MagicSunday\Memories\Service\Feed\AlgorithmLabelProvider;
 use MagicSunday\Memories\Service\Feed\FeedBuilderInterface;
-use MagicSunday\Memories\Service\Feed\FeedPersonalizationProfileProvider;
-use MagicSunday\Memories\Service\Feed\FeedUserPreferenceStorage;
-use MagicSunday\Memories\Service\Feed\NotificationPlanner;
-use MagicSunday\Memories\Service\Feed\StoryboardTextGenerator;
 use MagicSunday\Memories\Service\Feed\ThumbnailPathResolver;
 use MagicSunday\Memories\Service\Slideshow\SlideshowVideoManagerInterface;
 use MagicSunday\Memories\Service\Slideshow\SlideshowVideoStatus;
 use MagicSunday\Memories\Service\Thumbnail\ThumbnailServiceInterface;
-use MagicSunday\Memories\Support\ClusterEntityToDraftMapper;
+use MagicSunday\Memories\Test\Support\Fixtures\FeedControllerPresentationFixture;
 use MagicSunday\Memories\Test\Support\Memories\MemoryDataset;
 use MagicSunday\Memories\Test\Support\Memories\MemoryDatasetLoader;
 use MagicSunday\Memories\Test\TestCase;
@@ -80,23 +76,7 @@ final class FeedStoryboardIntegrationTest extends TestCase
         self::assertIsString($preferencesPath);
         @unlink($preferencesPath);
 
-        $profileProvider = new FeedPersonalizationProfileProvider([
-            'default' => [
-                'min_score'           => 0.0,
-                'min_members'         => 1,
-                'max_per_day'         => 12,
-                'max_total'           => 60,
-                'max_per_algorithm'   => 12,
-                'quality_floor'       => 0.0,
-                'people_coverage_min' => 0.0,
-                'recent_days'         => 0,
-                'stale_days'          => 0,
-                'recent_score_bonus'  => 0.0,
-                'stale_score_penalty' => 0.0,
-            ],
-        ]);
-
-        $preferenceStorage = new FeedUserPreferenceStorage($preferencesPath);
+        $presentation = FeedControllerPresentationFixture::forStoryboardSnapshot($preferencesPath);
 
         $clusterRepository = $this->createMock(ClusterRepository::class);
         $clusterRepository
@@ -111,7 +91,7 @@ final class FeedStoryboardIntegrationTest extends TestCase
         $feedBuilder
             ->expects(self::once())
             ->method('build')
-            ->with([], $profileProvider->getProfile('default'), self::anything(), self::anything())
+            ->with([], $presentation->profiles->getProfile('default'), self::anything(), self::anything())
             ->willReturn($fixtures['items']);
 
         $mediaRepository = self::createStub(MediaRepository::class);
@@ -157,15 +137,11 @@ final class FeedStoryboardIntegrationTest extends TestCase
             thumbnailService: $thumbnailService,
             slideshowManager: $slideshowManager,
             entityManager: $entityManager,
-            profileProvider: $profileProvider,
-            preferenceStorage: $preferenceStorage,
-            storyboardTextGenerator: new StoryboardTextGenerator('de', ['de']),
-            notificationPlanner: new NotificationPlanner(),
-            algorithmLabelProvider: new AlgorithmLabelProvider([
-                'familienevent_story_1' => 'Familienevent (Teil 1)',
-                'familienevent_story_2' => 'Familienevent (Teil 2)',
-                'familienevent_story_3' => 'Familienevent (Teil 3)',
-            ]),
+            profileProvider: $presentation->profiles,
+            preferenceStorage: $presentation->preferences,
+            storyboardTextGenerator: $presentation->storyboards,
+            notificationPlanner: $presentation->notifications,
+            algorithmLabelProvider: $presentation->labels,
             slideshowTransitions: $dataset->getStoryboardTransitions(),
             referenceTime: new DateTimeImmutable('2026-03-15 12:00:00', new DateTimeZone('Europe/Berlin')),
         );

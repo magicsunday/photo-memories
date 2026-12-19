@@ -19,13 +19,47 @@ deptrac:
           collectors:
               - type: directory
                 value: '.*/src/(?:Command/[^/]+|Http/Controller/[^/]+)\.php$'
+        # Generic date, spatial-index and hash helpers contain no domain dependencies.
+        - name: Support
+          collectors:
+              - type: directory
+                value: '.*/src/Utility/(?:Calendar|GeoCell|GeoHash|Phash|S2CellId)\.php$'
+        # The feed read model and place identifier carry domain data, not behavior.
+        - name: Model
+          collectors:
+              - type: directory
+                value: '.*/src/(?:Feed/MemoryFeedItem|Value/PlaceId)\.php$'
+              - type: directory
+                value: '.*/src/Utility/(?:CalendarFeatureHelper|MediaMath)\.php$'
+              - type: directory
+                value: '.*/src/(?:Entity/[^/]+|Clusterer/(?:ClusterDraft|Context|Selection/(?:SelectionResult|VacationSelectionOptions)))\.php$'
+        - name: Configuration
+          collectors:
+              - type: directory
+                value: '.*/src/Clusterer/ClusterConfig\.php$'
+        - name: Contract
+          collectors:
+              - type: directory
+                value: '.*/src/Clusterer/(?:ClusterStrategyInterface|Selection/MemberSelectorInterface)\.php$'
+        - name: Service
+          collectors:
+              - type: directory
+                value: '.*/src/Clusterer/(?:[^/]*Strategy|Default[^/]+|DaySummaryStage/[^/]+|Selection/(?:SelectionProfileProvider|SimilarityMetrics|VacationMemberSelector))\.php$'
+              - type: directory
+                value: '.*/src/Utility/(?:DefaultLocationLabelResolver|DefaultPoiContextAnalyzer|DefaultPoiLabelResolver|DefaultPoiNormalizer|DefaultPoiScorer|LocationHelper)\.php$'
         # Framework-facing transport translates requests and writes responses.
         - name: Adapter
           collectors:
               - type: directory
                 value: '.*/src/Http/(?:Request|Response/[^/]+)\.php$'
+              # Environment I/O and Doctrine construction adapt external services.
+              - type: directory
+                value: '.*/src/(?:Bootstrap/EnvironmentBootstrap|Doctrine/EntityManagerFactory)\.php$'
         # The console application and DI factory register and wire components.
         - name: Module
           collectors:
               - type: directory
                 value: '.*/src/(?:Application|DependencyContainerFactory)\.php$'
+              # Autoload bootstrap and the compiler pass are composition helpers.
+              - type: directory
+                value: '.*/src/(?:Bootstrap/ComposerAutoload|DependencyInjection/Compiler/DuplicateParameterGuardCompilerPass)\.php$'

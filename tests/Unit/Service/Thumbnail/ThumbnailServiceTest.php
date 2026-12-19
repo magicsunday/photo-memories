@@ -98,6 +98,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
     use PHPUnit\Framework\Attributes\CoversClass;
     use PHPUnit\Framework\Attributes\DataProvider;
     use PHPUnit\Framework\Attributes\Test;
+    use PHPUnit\Framework\MockObject\MockObject;
     use ReflectionMethod;
     use RuntimeException;
 
@@ -112,6 +113,51 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
 
         private static ?string $lastGdLoader = null;
 
+        /** @var list<string> */
+        private array $fixtureDirectories = [];
+
+        protected function tearDown(): void
+        {
+            self::$forceGdResampleFailure = false;
+            self::resetLastGdLoader();
+
+            foreach ($this->fixtureDirectories as $directory) {
+                if (is_dir($directory)) {
+                    foreach ($this->globFiles($directory . DIRECTORY_SEPARATOR . '*') as $file) {
+                        @unlink($file);
+                    }
+
+                    @rmdir($directory);
+                }
+            }
+
+            parent::tearDown();
+        }
+
+        /**
+         * @return array{string, string} Thumbnail output directory and source directory.
+         */
+        private function createImageWorkspace(): array
+        {
+            return [
+                $this->createFixtureDirectory('thumb'),
+                $this->createFixtureDirectory('thumb-source'),
+            ];
+        }
+
+        private function createFixtureDirectory(string $kind): string
+        {
+            $directory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-' . $kind . '-' . uniqid('', true);
+
+            if (!@mkdir($directory)) {
+                self::fail('Unable to create fixture directory.');
+            }
+
+            $this->fixtureDirectories[] = $directory;
+
+            return $directory;
+        }
+
         /**
          * Lists the files matching a glob pattern, treating a failed glob as no match.
          *
@@ -122,6 +168,40 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
             $files = glob($pattern);
 
             return $files === false ? [] : $files;
+        }
+
+        /**
+         * @param list<int> $sizes
+         */
+        private function serviceWithImagick(string $thumbnailDir, array $sizes, Imagick $imagick): ThumbnailService
+        {
+            return new class($thumbnailDir, $sizes, $imagick) extends ThumbnailService {
+                public function __construct(string $thumbnailDir, array $sizes, private readonly Imagick $imagick)
+                {
+                    parent::__construct($thumbnailDir, $sizes);
+                }
+
+                protected function createImagick(): Imagick
+                {
+                    return $this->imagick;
+                }
+
+                protected function cloneImagick(Imagick $imagick): Imagick
+                {
+                    return $imagick;
+                }
+            };
+        }
+
+        private function mockImagickSource(string $sourcePath, int $width, int $height): Imagick&MockObject
+        {
+            $imagick = $this->createMock(Imagick::class);
+            $imagick->expects(self::once())->method('setOption')->with('jpeg:preserve-settings', 'true')->willReturn(true);
+            $imagick->expects(self::once())->method('readImage')->with($sourcePath . '[0]')->willReturn(true);
+            $imagick->expects(self::once())->method('getImageWidth')->willReturn($width);
+            $imagick->expects(self::once())->method('getImageHeight')->willReturn($height);
+
+            return $imagick;
         }
 
         public static function isGdResampleFailureForced(): bool
@@ -185,17 +265,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension with JPEG support is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'source.jpg';
             $image      = imagecreatetruecolor(400, 300);
@@ -219,11 +289,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
             $flattened->expects(self::once())->method('clear');
             $flattened->expects(self::once())->method('destroy');
 
-            $imagick = $this->createMock(Imagick::class);
-            $imagick->expects(self::once())->method('setOption')->with('jpeg:preserve-settings', 'true')->willReturn(true);
-            $imagick->expects(self::once())->method('readImage')->with($sourcePath . '[0]')->willReturn(true);
-            $imagick->expects(self::once())->method('getImageWidth')->willReturn(400);
-            $imagick->expects(self::once())->method('getImageHeight')->willReturn(300);
+            $imagick = $this->mockImagickSource($sourcePath, 400, 300);
             $imagick->expects(self::once())->method('thumbnailImage')->with(200, 200, true)->willReturn(true);
             $imagick->expects(self::once())->method('setImageBackgroundColor')->willReturn(true);
             $imagick->expects(self::once())->method('setBackgroundColor')->willReturn(true);
@@ -232,58 +298,15 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
             $imagick->expects(self::exactly(2))->method('clear');
             $imagick->expects(self::exactly(2))->method('destroy');
 
-            $service = new class($thumbnailDir, [200], $imagick) extends ThumbnailService {
-                public function __construct(string $thumbnailDir, array $sizes, private readonly Imagick $imagick)
-                {
-                    parent::__construct($thumbnailDir, $sizes);
-                }
-
-                protected function createImagick(): Imagick
-                {
-                    return $this->imagick;
-                }
-
-                protected function cloneImagick(Imagick $imagick): Imagick
-                {
-                    return $imagick;
-                }
-            };
+            $service = $this->serviceWithImagick($thumbnailDir, [200], $imagick);
 
             self::resetLastGdLoader();
 
-            $thumbnails = [];
+            $thumbnails = $service->generateAll($sourcePath, $media);
 
-            try {
-                $thumbnails = $service->generateAll($sourcePath, $media);
-
-                self::assertArrayHasKey(200, $thumbnails);
-                self::assertFileExists($expectedOutput);
-                self::assertSame('imagecreatefromjpeg', self::getLastGdLoader());
-            } finally {
-                self::resetLastGdLoader();
-
-                foreach ($thumbnails as $file) {
-                    if (is_string($file) && is_file($file)) {
-                        @unlink($file);
-                    }
-                }
-
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    foreach ($this->globFiles($thumbnailDir . DIRECTORY_SEPARATOR . '*') as $file) {
-                        @unlink($file);
-                    }
-
-                    @rmdir($thumbnailDir);
-                }
-            }
+            self::assertArrayHasKey(200, $thumbnails);
+            self::assertFileExists($expectedOutput);
+            self::assertSame('imagecreatefromjpeg', self::getLastGdLoader());
         }
 
         #[Test]
@@ -297,17 +320,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension with JPEG support is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'source.jpg';
             $image      = imagecreatetruecolor(120, 80);
@@ -331,41 +344,13 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
 
             self::resetLastGdLoader();
 
-            $thumbnails = [];
+            $thumbnails = $service->generateAll($sourcePath, $media);
 
-            try {
-                $thumbnails = $service->generateAll($sourcePath, $media);
+            self::assertArrayHasKey(100, $thumbnails);
 
-                self::assertArrayHasKey(100, $thumbnails);
-
-                $thumbnailPath = $thumbnails[100];
-                self::assertFileExists($thumbnailPath);
-                self::assertSame('imagecreatefromjpeg', self::getLastGdLoader());
-            } finally {
-                self::resetLastGdLoader();
-
-                foreach ($thumbnails as $file) {
-                    if (is_string($file) && is_file($file)) {
-                        @unlink($file);
-                    }
-                }
-
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    foreach ($this->globFiles($thumbnailDir . DIRECTORY_SEPARATOR . '*') as $file) {
-                        @unlink($file);
-                    }
-
-                    @rmdir($thumbnailDir);
-                }
-            }
+            $thumbnailPath = $thumbnails[100];
+            self::assertFileExists($thumbnailPath);
+            self::assertSame('imagecreatefromjpeg', self::getLastGdLoader());
         }
 
         #[Test]
@@ -379,17 +364,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension with JPEG support is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'source.heic';
             $image      = imagecreatetruecolor(160, 120);
@@ -401,31 +376,12 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
             $media->setMime('image/heic');
             $media->setIsHeic(true);
 
-            $imagick = $this->createMock(Imagick::class);
-            $imagick->expects(self::once())->method('setOption')->with('jpeg:preserve-settings', 'true')->willReturn(true);
-            $imagick->expects(self::once())->method('readImage')->with($sourcePath . '[0]')->willReturn(true);
-            $imagick->expects(self::once())->method('getImageWidth')->willReturn(160);
-            $imagick->expects(self::once())->method('getImageHeight')->willReturn(120);
+            $imagick = $this->mockImagickSource($sourcePath, 160, 120);
             $imagick->expects(self::once())->method('thumbnailImage')->with(160, 160, true)->willReturn(false);
             $imagick->expects(self::once())->method('clear');
             $imagick->expects(self::once())->method('destroy');
 
-            $service = new class($thumbnailDir, [320], $imagick) extends ThumbnailService {
-                public function __construct(string $thumbnailDir, array $sizes, private readonly Imagick $imagick)
-                {
-                    parent::__construct($thumbnailDir, $sizes);
-                }
-
-                protected function createImagick(): Imagick
-                {
-                    return $this->imagick;
-                }
-
-                protected function cloneImagick(Imagick $imagick): Imagick
-                {
-                    return $imagick;
-                }
-            };
+            $service = $this->serviceWithImagick($thumbnailDir, [320], $imagick);
 
             self::resetLastGdLoader();
 
@@ -439,28 +395,6 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::assertNull(self::getLastGdLoader());
 
                 throw $exception;
-            } finally {
-                self::resetLastGdLoader();
-
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($sourceDir)) {
-                    foreach ($this->globFiles($sourceDir . DIRECTORY_SEPARATOR . '*') as $file) {
-                        @unlink($file);
-                    }
-
-                    @rmdir($sourceDir);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    foreach ($this->globFiles($thumbnailDir . DIRECTORY_SEPARATOR . '*') as $file) {
-                        @unlink($file);
-                    }
-
-                    @rmdir($thumbnailDir);
-                }
             }
         }
 
@@ -471,17 +405,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension with JPEG support is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'no-upscale.jpg';
             $image      = imagecreatetruecolor(150, 100);
@@ -494,39 +418,17 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
 
             $service = new ThumbnailService($thumbnailDir, [64, 512]);
 
-            $thumbnails = [];
+            $thumbnails = $service->generateAll($sourcePath, $media);
 
-            try {
-                $thumbnails = $service->generateAll($sourcePath, $media);
+            self::assertNotSame([], $thumbnails);
 
-                self::assertNotSame([], $thumbnails);
+            foreach ($thumbnails as $width => $path) {
+                self::assertLessThanOrEqual(150, $width);
+                self::assertFileExists($path);
 
-                foreach ($thumbnails as $width => $path) {
-                    self::assertLessThanOrEqual(150, $width);
-                    self::assertFileExists($path);
-
-                    $imageData = getimagesize($path);
-                    self::assertIsArray($imageData);
-                    self::assertLessThanOrEqual(150, $imageData[0]);
-                }
-            } finally {
-                foreach ($thumbnails as $path) {
-                    if (is_string($path) && is_file($path)) {
-                        @unlink($path);
-                    }
-                }
-
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    @rmdir($thumbnailDir);
-                }
+                $imageData = getimagesize($path);
+                self::assertIsArray($imageData);
+                self::assertLessThanOrEqual(150, $imageData[0]);
             }
         }
 
@@ -537,17 +439,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'source.jpg';
             $image      = imagecreatetruecolor(400, 200);
@@ -566,27 +458,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
 
             self::$forceGdResampleFailure = true;
 
-            try {
-                $method->invoke($service, $sourcePath, null, [200], $checksum, 'image/jpeg');
-            } finally {
-                self::$forceGdResampleFailure = false;
-
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    foreach ($this->globFiles($thumbnailDir . DIRECTORY_SEPARATOR . '*') as $file) {
-                        @unlink($file);
-                    }
-
-                    @rmdir($thumbnailDir);
-                }
-            }
+            $method->invoke($service, $sourcePath, null, [200], $checksum, 'image/jpeg');
         }
 
         #[Test]
@@ -596,17 +468,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension with JPEG support is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'source.jpg';
             $image      = imagecreatetruecolor(80, 60);
@@ -621,39 +483,15 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
 
             self::resetLastGdLoader();
 
-            $thumbnails = [];
+            /** @var array<int, string> $thumbnails */
+            $thumbnails = $method->invoke($service, $sourcePath, null, [60], $media->getChecksum(), 'image/jpeg');
 
-            try {
-                /** @var array<int, string> $thumbnails */
-                $thumbnails = $method->invoke($service, $sourcePath, null, [60], $media->getChecksum(), 'image/jpeg');
+            self::assertArrayHasKey(60, $thumbnails);
 
-                self::assertArrayHasKey(60, $thumbnails);
+            $thumbnailPath = $thumbnails[60];
+            self::assertFileExists($thumbnailPath);
 
-                $thumbnailPath = $thumbnails[60];
-                self::assertFileExists($thumbnailPath);
-
-                self::assertSame('imagecreatefromjpeg', self::getLastGdLoader());
-            } finally {
-                self::resetLastGdLoader();
-
-                foreach ($thumbnails as $file) {
-                    if (is_string($file) && is_file($file)) {
-                        @unlink($file);
-                    }
-                }
-
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    @rmdir($thumbnailDir);
-                }
-            }
+            self::assertSame('imagecreatefromjpeg', self::getLastGdLoader());
         }
 
         #[Test]
@@ -663,17 +501,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension with JPEG support is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'source.jpg';
             $image      = imagecreatetruecolor(80, 60);
@@ -688,39 +516,15 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
 
             self::resetLastGdLoader();
 
-            $thumbnails = [];
+            /** @var array<int, string> $thumbnails */
+            $thumbnails = $method->invoke($service, $sourcePath, null, [60], $media->getChecksum(), 'application/octet-stream');
 
-            try {
-                /** @var array<int, string> $thumbnails */
-                $thumbnails = $method->invoke($service, $sourcePath, null, [60], $media->getChecksum(), 'application/octet-stream');
+            self::assertArrayHasKey(60, $thumbnails);
 
-                self::assertArrayHasKey(60, $thumbnails);
+            $thumbnailPath = $thumbnails[60];
+            self::assertFileExists($thumbnailPath);
 
-                $thumbnailPath = $thumbnails[60];
-                self::assertFileExists($thumbnailPath);
-
-                self::assertSame('imagecreatefromstring', self::getLastGdLoader());
-            } finally {
-                self::resetLastGdLoader();
-
-                foreach ($thumbnails as $file) {
-                    if (is_string($file) && is_file($file)) {
-                        @unlink($file);
-                    }
-                }
-
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    @rmdir($thumbnailDir);
-                }
-            }
+            self::assertSame('imagecreatefromstring', self::getLastGdLoader());
         }
 
         #[Test]
@@ -730,17 +534,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('Imagick or GD extension is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'source.jpg';
 
@@ -763,42 +557,20 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
             $media   = new Media($sourcePath, hash('sha256', 'source'), 1024);
             $service = new ThumbnailService($thumbnailDir, $sizes);
 
-            $thumbnails = [];
+            $thumbnails = $service->generateAll($sourcePath, $media);
 
-            try {
-                $thumbnails = $service->generateAll($sourcePath, $media);
+            self::assertCount(2, $thumbnails);
 
-                self::assertCount(2, $thumbnails);
+            foreach ($sizes as $size) {
+                self::assertArrayHasKey($size, $thumbnails);
 
-                foreach ($sizes as $size) {
-                    self::assertArrayHasKey($size, $thumbnails);
+                $thumbnailPath = $thumbnails[$size];
+                self::assertFileExists($thumbnailPath);
 
-                    $thumbnailPath = $thumbnails[$size];
-                    self::assertFileExists($thumbnailPath);
-
-                    $imageSize = getimagesize($thumbnailPath);
-                    self::assertIsArray($imageSize);
-                    [$width] = $imageSize;
-                    self::assertSame($size, $width);
-                }
-            } finally {
-                foreach ($thumbnails as $file) {
-                    if (is_file($file)) {
-                        @unlink($file);
-                    }
-                }
-
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    @rmdir($thumbnailDir);
-                }
+                $imageSize = getimagesize($thumbnailPath);
+                self::assertIsArray($imageSize);
+                [$width] = $imageSize;
+                self::assertSame($size, $width);
             }
         }
 
@@ -809,17 +581,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('Imagick extension is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'transparent.png';
 
@@ -835,54 +597,33 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
             $image->clear();
             $image->destroy();
 
-            $media      = new Media($sourcePath, hash('sha256', 'imagick-alpha-source'), 512);
-            $service    = new ThumbnailService($thumbnailDir, [40]);
-            $thumbnails = [];
+            $media   = new Media($sourcePath, hash('sha256', 'imagick-alpha-source'), 512);
+            $service = new ThumbnailService($thumbnailDir, [40]);
 
-            try {
-                $thumbnails = $service->generateAll($sourcePath, $media);
+            $thumbnails = $service->generateAll($sourcePath, $media);
 
-                self::assertArrayHasKey(40, $thumbnails);
+            self::assertArrayHasKey(40, $thumbnails);
 
-                $thumbnailPath = $thumbnails[40];
-                self::assertFileExists($thumbnailPath);
+            $thumbnailPath = $thumbnails[40];
+            self::assertFileExists($thumbnailPath);
 
-                $thumbnail = new Imagick($thumbnailPath);
+            $thumbnail = new Imagick($thumbnailPath);
 
-                // The corner must be near-white after the alpha channel has been flattened onto the
-                // white background. The exact byte value depends on the ImageMagick build's
-                // downscale/JPEG rounding, so assert tolerant near-white instead of an exact 255.
-                $cornerColor = $thumbnail->getImagePixelColor(0, 0)->getColor();
-                self::assertGreaterThanOrEqual(220, $cornerColor['r']);
-                self::assertGreaterThanOrEqual(220, $cornerColor['g']);
-                self::assertGreaterThanOrEqual(220, $cornerColor['b']);
+            // The corner must be near-white after the alpha channel has been flattened onto the
+            // white background. The exact byte value depends on the ImageMagick build's
+            // downscale/JPEG rounding, so assert tolerant near-white instead of an exact 255.
+            $cornerColor = $thumbnail->getImagePixelColor(0, 0)->getColor();
+            self::assertGreaterThanOrEqual(220, $cornerColor['r']);
+            self::assertGreaterThanOrEqual(220, $cornerColor['g']);
+            self::assertGreaterThanOrEqual(220, $cornerColor['b']);
 
-                $centerColor = $thumbnail->getImagePixelColor(20, 20)->getColor();
-                self::assertGreaterThanOrEqual(180, $centerColor['r']);
-                self::assertLessThanOrEqual(90, $centerColor['g']);
-                self::assertLessThanOrEqual(90, $centerColor['b']);
+            $centerColor = $thumbnail->getImagePixelColor(20, 20)->getColor();
+            self::assertGreaterThanOrEqual(180, $centerColor['r']);
+            self::assertLessThanOrEqual(90, $centerColor['g']);
+            self::assertLessThanOrEqual(90, $centerColor['b']);
 
-                $thumbnail->clear();
-                $thumbnail->destroy();
-            } finally {
-                foreach ($thumbnails as $file) {
-                    if (is_string($file) && is_file($file)) {
-                        @unlink($file);
-                    }
-                }
-
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    @rmdir($thumbnailDir);
-                }
-            }
+            $thumbnail->clear();
+            $thumbnail->destroy();
         }
 
         #[Test]
@@ -892,17 +633,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('Imagick or GD extension is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $firstSource  = $sourceDir . DIRECTORY_SEPARATOR . 'first.jpg';
             $secondSource = $sourceDir . DIRECTORY_SEPARATOR . 'second.jpg';
@@ -938,43 +669,18 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
             $firstMedia  = new Media($firstSource, hash('sha256', 'first-source'), 100);
             $secondMedia = new Media($secondSource, hash('sha256', 'second-source'), 200);
 
-            $firstThumbnails  = [];
-            $secondThumbnails = [];
+            $firstThumbnails  = $service->generateAll($firstSource, $firstMedia);
+            $secondThumbnails = $service->generateAll($secondSource, $secondMedia);
 
-            try {
-                $firstThumbnails  = $service->generateAll($firstSource, $firstMedia);
-                $secondThumbnails = $service->generateAll($secondSource, $secondMedia);
+            self::assertArrayHasKey(200, $firstThumbnails);
+            self::assertArrayHasKey(200, $secondThumbnails);
 
-                self::assertArrayHasKey(200, $firstThumbnails);
-                self::assertArrayHasKey(200, $secondThumbnails);
+            $firstThumbnail  = $firstThumbnails[200];
+            $secondThumbnail = $secondThumbnails[200];
 
-                $firstThumbnail  = $firstThumbnails[200];
-                $secondThumbnail = $secondThumbnails[200];
-
-                self::assertNotSame($firstThumbnail, $secondThumbnail);
-                self::assertFileExists($firstThumbnail);
-                self::assertFileExists($secondThumbnail);
-            } finally {
-                foreach (array_merge($firstThumbnails, $secondThumbnails) as $file) {
-                    if (is_string($file) && is_file($file)) {
-                        @unlink($file);
-                    }
-                }
-
-                foreach ([$firstSource, $secondSource] as $file) {
-                    if (is_file($file)) {
-                        @unlink($file);
-                    }
-                }
-
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    @rmdir($thumbnailDir);
-                }
-            }
+            self::assertNotSame($firstThumbnail, $secondThumbnail);
+            self::assertFileExists($firstThumbnail);
+            self::assertFileExists($secondThumbnail);
         }
 
         #[Test]
@@ -984,11 +690,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
+            $thumbnailDir = $this->createFixtureDirectory('thumb');
 
             $service     = new ThumbnailService($thumbnailDir, [200]);
             $missingPath = $thumbnailDir . DIRECTORY_SEPARATOR . 'missing.jpg';
@@ -998,13 +700,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
             $this->expectException(RuntimeException::class);
             $this->expectExceptionMessageMatches('/' . preg_quote(sprintf('Unable to read image data from "%s" for thumbnail generation.', $missingPath), '/') . '/');
 
-            try {
-                $method->invoke($service, $missingPath, null, [200], hash('sha256', 'missing'), null);
-            } finally {
-                if (is_dir($thumbnailDir)) {
-                    @rmdir($thumbnailDir);
-                }
-            }
+            $method->invoke($service, $missingPath, null, [200], hash('sha256', 'missing'), null);
         }
 
         #[Test]
@@ -1014,11 +710,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
+            $thumbnailDir = $this->createFixtureDirectory('thumb');
 
             $sourcePath = $thumbnailDir . DIRECTORY_SEPARATOR . 'invalid.jpg';
 
@@ -1033,17 +725,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
             $this->expectException(RuntimeException::class);
             $this->expectExceptionMessageMatches('/' . preg_quote(sprintf('Unable to create GD image from "%s".', $sourcePath), '/') . '/');
 
-            try {
-                $method->invoke($service, $sourcePath, null, [200], hash('sha256', 'invalid'), null);
-            } finally {
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    @rmdir($thumbnailDir);
-                }
-            }
+            $method->invoke($service, $sourcePath, null, [200], hash('sha256', 'invalid'), null);
         }
 
         #[Test]
@@ -1053,17 +735,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'source.jpg';
             $image      = imagecreatetruecolor(400, 200);
@@ -1074,38 +746,19 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
             $media = new Media($sourcePath, hash('sha256', 'source'), 1024);
             $media->setOrientation(6);
 
-            $service       = new ThumbnailService($thumbnailDir, [200], true);
-            $thumbnailPath = null;
+            $service = new ThumbnailService($thumbnailDir, [200], true);
 
-            try {
-                $thumbnails = $service->generateAll($sourcePath, $media);
+            $thumbnails = $service->generateAll($sourcePath, $media);
 
-                self::assertArrayHasKey(200, $thumbnails);
-                $thumbnailPath = $thumbnails[200];
-                self::assertFileExists($thumbnailPath);
+            self::assertArrayHasKey(200, $thumbnails);
+            $thumbnailPath = $thumbnails[200];
+            self::assertFileExists($thumbnailPath);
 
-                $imageSize = getimagesize($thumbnailPath);
-                self::assertIsArray($imageSize);
-                [$width, $height] = $imageSize;
+            $imageSize = getimagesize($thumbnailPath);
+            self::assertIsArray($imageSize);
+            [$width, $height] = $imageSize;
 
-                self::assertGreaterThan($width, $height);
-            } finally {
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
-
-                if ($thumbnailPath !== null && is_file($thumbnailPath)) {
-                    @unlink($thumbnailPath);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    @rmdir($thumbnailDir);
-                }
-            }
+            self::assertGreaterThan($width, $height);
         }
 
         #[Test]
@@ -1115,17 +768,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'source.jpg';
             $image      = imagecreatetruecolor(200, 200);
@@ -1143,38 +786,14 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::fail('Unable to relocate thumbnail directory.');
             }
 
+            $this->fixtureDirectories[] = $relocatedDir;
+
             $method = new ReflectionMethod(ThumbnailService::class, 'generateThumbnailsWithGd');
 
             $this->expectException(RuntimeException::class);
             $this->expectExceptionMessageMatches('/Unable to create thumbnail/');
 
-            try {
-                $method->invoke($service, $sourcePath, $media->getOrientation(), [200], $media->getChecksum(), $media->getMime());
-            } finally {
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
-                }
-
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
-
-                foreach ($this->globFiles($thumbnailDir . DIRECTORY_SEPARATOR . '*.jpg') as $file) {
-                    @unlink($file);
-                }
-
-                if (is_dir($thumbnailDir)) {
-                    @rmdir($thumbnailDir);
-                }
-
-                foreach ($this->globFiles($relocatedDir . DIRECTORY_SEPARATOR . '*.jpg') as $file) {
-                    @unlink($file);
-                }
-
-                if (is_dir($relocatedDir)) {
-                    @rmdir($relocatedDir);
-                }
-            }
+            $method->invoke($service, $sourcePath, $media->getOrientation(), [200], $media->getChecksum(), $media->getMime());
         }
 
         #[Test]
@@ -1184,17 +803,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
                 self::markTestSkipped('GD extension with WebP support is required for this test.');
             }
 
-            $thumbnailDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-' . uniqid('', true);
-
-            if (!@mkdir($thumbnailDir) && !is_dir($thumbnailDir)) {
-                self::fail('Unable to create thumbnail directory.');
-            }
-
-            $sourceDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'memories-thumb-source-' . uniqid('', true);
-
-            if (!@mkdir($sourceDir) && !is_dir($sourceDir)) {
-                self::fail('Unable to create thumbnail source directory.');
-            }
+            [$thumbnailDir, $sourceDir] = $this->createImageWorkspace();
 
             $sourcePath = $sourceDir . DIRECTORY_SEPARATOR . 'transparent.webp';
 
@@ -1217,73 +826,51 @@ namespace MagicSunday\Memories\Test\Unit\Service\Thumbnail {
 
             $method = new ReflectionMethod(ThumbnailService::class, 'generateThumbnailsWithGd');
 
-            $thumbnails = [];
+            /** @var array<int, string> $thumbnails */
+            $thumbnails = $method->invoke($service, $sourcePath, null, [50], $media->getChecksum(), 'image/webp');
 
-            try {
-                /** @var array<int, string> $thumbnails */
-                $thumbnails = $method->invoke($service, $sourcePath, null, [50], $media->getChecksum(), 'image/webp');
+            self::assertArrayHasKey(50, $thumbnails);
 
-                self::assertArrayHasKey(50, $thumbnails);
+            $thumbnailPath = $thumbnails[50];
+            self::assertFileExists($thumbnailPath);
 
-                $thumbnailPath = $thumbnails[50];
-                self::assertFileExists($thumbnailPath);
+            if (extension_loaded('imagick')) {
+                $thumbnail = new Imagick($thumbnailPath);
 
-                if (extension_loaded('imagick')) {
-                    $thumbnail = new Imagick($thumbnailPath);
+                $cornerColor = $thumbnail->getImagePixelColor(0, 0)->getColor();
+                self::assertGreaterThanOrEqual(250, $cornerColor['r']);
+                self::assertGreaterThanOrEqual(250, $cornerColor['g']);
+                self::assertGreaterThanOrEqual(250, $cornerColor['b']);
 
-                    $cornerColor = $thumbnail->getImagePixelColor(0, 0)->getColor();
-                    self::assertGreaterThanOrEqual(250, $cornerColor['r']);
-                    self::assertGreaterThanOrEqual(250, $cornerColor['g']);
-                    self::assertGreaterThanOrEqual(250, $cornerColor['b']);
+                $centerColor = $thumbnail->getImagePixelColor(25, 25)->getColor();
+                self::assertLessThanOrEqual(80, $centerColor['r']);
 
-                    $centerColor = $thumbnail->getImagePixelColor(25, 25)->getColor();
-                    self::assertLessThanOrEqual(80, $centerColor['r']);
+                $thumbnail->clear();
+                $thumbnail->destroy();
+            } else {
+                $thumbnailData = file_get_contents($thumbnailPath);
 
-                    $thumbnail->clear();
-                    $thumbnail->destroy();
-                } else {
-                    $thumbnailData = file_get_contents($thumbnailPath);
-
-                    if ($thumbnailData === false) {
-                        self::fail('Unable to read generated thumbnail for inspection.');
-                    }
-
-                    $thumbnailImage = imagecreatefromstring($thumbnailData);
-
-                    if (!$thumbnailImage instanceof GdImage) {
-                        self::markTestSkipped('JPEG decoding is unavailable for thumbnail inspection.');
-                    }
-
-                    $cornerColorIndex = imagecolorat($thumbnailImage, 0, 0);
-                    self::assertNotFalse($cornerColorIndex);
-                    $cornerColor = imagecolorsforindex($thumbnailImage, $cornerColorIndex);
-                    self::assertGreaterThanOrEqual(250, $cornerColor['red']);
-                    self::assertGreaterThanOrEqual(250, $cornerColor['green']);
-                    self::assertGreaterThanOrEqual(250, $cornerColor['blue']);
-
-                    $centerColorIndex = imagecolorat($thumbnailImage, 25, 25);
-                    self::assertNotFalse($centerColorIndex);
-                    $centerColor = imagecolorsforindex($thumbnailImage, $centerColorIndex);
-                    self::assertLessThanOrEqual(80, $centerColor['red']);
-                }
-            } finally {
-                foreach ($thumbnails as $file) {
-                    if (is_string($file) && is_file($file)) {
-                        @unlink($file);
-                    }
+                if ($thumbnailData === false) {
+                    self::fail('Unable to read generated thumbnail for inspection.');
                 }
 
-                if (is_file($sourcePath)) {
-                    @unlink($sourcePath);
+                $thumbnailImage = imagecreatefromstring($thumbnailData);
+
+                if (!$thumbnailImage instanceof GdImage) {
+                    self::markTestSkipped('JPEG decoding is unavailable for thumbnail inspection.');
                 }
 
-                if (is_dir($sourceDir)) {
-                    @rmdir($sourceDir);
-                }
+                $cornerColorIndex = imagecolorat($thumbnailImage, 0, 0);
+                self::assertNotFalse($cornerColorIndex);
+                $cornerColor = imagecolorsforindex($thumbnailImage, $cornerColorIndex);
+                self::assertGreaterThanOrEqual(250, $cornerColor['red']);
+                self::assertGreaterThanOrEqual(250, $cornerColor['green']);
+                self::assertGreaterThanOrEqual(250, $cornerColor['blue']);
 
-                if (is_dir($thumbnailDir)) {
-                    @rmdir($thumbnailDir);
-                }
+                $centerColorIndex = imagecolorat($thumbnailImage, 25, 25);
+                self::assertNotFalse($centerColorIndex);
+                $centerColor = imagecolorsforindex($thumbnailImage, $centerColorIndex);
+                self::assertLessThanOrEqual(80, $centerColor['red']);
             }
         }
 

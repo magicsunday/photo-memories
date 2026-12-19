@@ -19,11 +19,11 @@ use MagicSunday\Memories\Clusterer\Selection\MemberSelectorInterface;
 use MagicSunday\Memories\Clusterer\Selection\SelectionProfileProvider;
 use MagicSunday\Memories\Clusterer\Selection\SelectionResult;
 use MagicSunday\Memories\Clusterer\Selection\VacationSelectionOptions;
-use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Clusterer\ClusterMemberSelectionProfileProvider;
 use MagicSunday\Memories\Service\Clusterer\ClusterMemberSelectionService;
 use MagicSunday\Memories\Service\Clusterer\Selection\SelectionTelemetry;
+use MagicSunday\Memories\Test\Support\Fixtures\FixtureMemberMediaLookup;
 use MagicSunday\Memories\Test\TestCase;
 use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\RecordingMonitoringEmitter;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -42,32 +42,7 @@ final class ClusterMemberSelectionServiceTest extends TestCase
         $media2 = $this->createMedia(2, $base->add(new DateInterval('PT1H')), false, '0b0b');
         $media3 = $this->createMedia(3, $base->add(new DateInterval('P1D')), true, '0c0c');
 
-        $lookup = new readonly class([$media1, $media2, $media3]) implements MemberMediaLookupInterface {
-            /**
-             * @param list<Media> $media
-             */
-            public function __construct(private array $media)
-            {
-            }
-
-            /**
-             * @return list<Media>
-             */
-            public function findByIds(array $ids, bool $onlyVideos = false): array
-            {
-                $result = [];
-
-                foreach ($ids as $id) {
-                    $index = (int) $id - 1;
-
-                    if (isset($this->media[$index])) {
-                        $result[] = $this->media[$index];
-                    }
-                }
-
-                return $result;
-            }
-        };
+        $lookup = new FixtureMemberMediaLookup([$media1, $media2, $media3]);
 
         $selector = $this->createMock(MemberSelectorInterface::class);
         $selector->expects(self::once())
@@ -147,32 +122,7 @@ final class ClusterMemberSelectionServiceTest extends TestCase
         $media1 = $this->createMedia(1, $base, false, '1a1a');
         $media2 = $this->createMedia(2, $base->add(new DateInterval('PT2H')), false, '2b2b');
 
-        $lookup = new readonly class([$media1, $media2]) implements MemberMediaLookupInterface {
-            /**
-             * @param list<Media> $media
-             */
-            public function __construct(private array $media)
-            {
-            }
-
-            /**
-             * @return list<Media>
-             */
-            public function findByIds(array $ids, bool $onlyVideos = false): array
-            {
-                $result = [];
-
-                foreach ($ids as $id) {
-                    $index = (int) $id - 1;
-
-                    if (isset($this->media[$index])) {
-                        $result[] = $this->media[$index];
-                    }
-                }
-
-                return $result;
-            }
-        };
+        $lookup = new FixtureMemberMediaLookup([$media1, $media2]);
 
         $selector = $this->createMock(MemberSelectorInterface::class);
         $selector->expects(self::once())
@@ -235,36 +185,7 @@ final class ClusterMemberSelectionServiceTest extends TestCase
         $media2 = $this->createMedia(2, $base->add(new DateInterval('PT45M')), true, 'bb22');
         $media3 = $this->createMedia(3, $base->add(new DateInterval('PT2H')), false, 'cc33');
 
-        $lookup = new readonly class([$media1, $media2, $media3]) implements MemberMediaLookupInterface {
-            /**
-             * @param list<Media> $media
-             */
-            public function __construct(private array $media)
-            {
-            }
-
-            /**
-             * @return list<Media>
-             */
-            public function findByIds(array $ids, bool $onlyVideos = false): array
-            {
-                $map = [];
-
-                foreach ($this->media as $item) {
-                    $map[(int) $item->getId()] = $item;
-                }
-
-                $result = [];
-
-                foreach ($ids as $id) {
-                    if (isset($map[$id])) {
-                        $result[] = $map[$id];
-                    }
-                }
-
-                return $result;
-            }
-        };
+        $lookup = new FixtureMemberMediaLookup([$media1, $media2, $media3]);
 
         $selector = $this->createMock(MemberSelectorInterface::class);
         $selector->expects(self::once())
@@ -309,32 +230,7 @@ final class ClusterMemberSelectionServiceTest extends TestCase
         $second = $this->createMedia(2, $base, false, '2b2b', 48.1372, 11.5754);
         $third  = $this->createMedia(3, $base->add(new DateInterval('P1D')), true, '3c3c');
 
-        $lookup = new readonly class([$first, $second, $third]) implements MemberMediaLookupInterface {
-            /**
-             * @param list<Media> $media
-             */
-            public function __construct(private array $media)
-            {
-            }
-
-            /**
-             * @return list<Media>
-             */
-            public function findByIds(array $ids, bool $onlyVideos = false): array
-            {
-                $result = [];
-
-                foreach ($ids as $id) {
-                    $index = (int) $id - 1;
-
-                    if (isset($this->media[$index])) {
-                        $result[] = $this->media[$index];
-                    }
-                }
-
-                return $result;
-            }
-        };
+        $lookup = new FixtureMemberMediaLookup([$first, $second, $third]);
 
         $staypoints = [[
             'lat'   => 48.13715,

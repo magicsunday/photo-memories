@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Command;
 
 use Doctrine\ORM\EntityManagerInterface;
+use MagicSunday\Memories\Contract\Clusterer\ClusterCuratedOverlayRefresherInterface;
 use MagicSunday\Memories\Repository\ClusterRepository;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterCuratedOverlayRefresherInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;

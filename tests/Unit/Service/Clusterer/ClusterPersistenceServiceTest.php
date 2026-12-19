@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Service\Clusterer;
 
+use Closure;
 use DateInterval;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
@@ -21,16 +22,17 @@ use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
 use MagicSunday\Memories\Entity\Cluster;
 use MagicSunday\Memories\Entity\Location;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Clusterer\ClusterEntityToDraftMapper;
 use MagicSunday\Memories\Service\Clusterer\ClusterPersistenceService;
 use MagicSunday\Memories\Service\Clusterer\Selection\ClusterMemberSelectorInterface;
 use MagicSunday\Memories\Service\Clusterer\Selection\MemberSelectionContext;
 use MagicSunday\Memories\Service\Clusterer\Selection\MemberSelectionResult;
 use MagicSunday\Memories\Service\Clusterer\Selection\SelectionPolicyProvider;
 use MagicSunday\Memories\Service\Feed\CoverPickerInterface;
-use MagicSunday\Memories\Support\ClusterEntityToDraftMapper;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\MockObject\Stub;
 use ReflectionClass;
 use Symfony\Component\Yaml\Yaml;
 
@@ -42,42 +44,11 @@ final class ClusterPersistenceServiceTest extends TestCase
     {
         $media = $this->buildMediaRange(12);
 
-        $lookup = new readonly class($media) implements MemberMediaLookupInterface {
-            /** @param array<int, Media> $media */
-            public function __construct(private array $media)
-            {
-            }
+        $lookup = $this->createMediaLookup($media);
 
-            /**
-             * @return list<Media>
-             */
-            public function findByIds(array $ids, bool $onlyVideos = false): array
-            {
-                $result = [];
+        $coverPicker = $this->createCoverPicker(null);
 
-                foreach ($ids as $id) {
-                    if (isset($this->media[$id])) {
-                        $result[] = $this->media[$id];
-                    }
-                }
-
-                return $result;
-            }
-        };
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturn(null);
-
-        $selector = new class implements ClusterMemberSelectorInterface {
-            public int $calls = 0;
-
-            public function select(string $algorithm, array $memberIds, ?MemberSelectionContext $context = null): MemberSelectionResult
-            {
-                ++$this->calls;
-
-                return new MemberSelectionResult($memberIds, ['selector' => 'spy']);
-            }
-        };
+        $selector = new ClusterPersistenceSelectionSpy();
 
         $drafts = [
             new ClusterDraft('massive', [], ['lat' => 48.1, 'lon' => 11.5], [1, 2]),
@@ -105,31 +76,9 @@ final class ClusterPersistenceServiceTest extends TestCase
         $qbMocks = [];
 
         foreach ($chunkedResults as $index => $rows) {
-            $query = self::getStubBuilder(Query::class)
-                ->disableOriginalConstructor()
-                ->onlyMethods(['getResult'])
-                ->getStub();
-            $query->method('getResult')->willReturn($rows);
-
-            $qb = self::getStubBuilder(QueryBuilder::class)
-                ->disableOriginalConstructor()
-                ->onlyMethods(['select', 'from', 'where', 'andWhere', 'setParameter', 'getQuery'])
-                ->getStub();
-
-            $qb->method('select')->willReturnSelf();
-            $qb->method('from')->willReturnSelf();
-            $qb->method('where')->willReturnSelf();
-            $qb->method('andWhere')->willReturnSelf();
-            $qb->method('setParameter')->willReturnCallback(function (string $param, mixed $value) use (&$capturedFpsParameters, $index, $qb): QueryBuilder {
-                if ($param === 'fps') {
-                    $capturedFpsParameters[$index] = $value;
-                }
-
-                return $qb;
+            $qbMocks[] = $this->createFingerprintQuery($rows, static function (mixed $fingerprints) use (&$capturedFpsParameters, $index): void {
+                $capturedFpsParameters[$index] = $fingerprints;
             });
-            $qb->method('getQuery')->willReturn($query);
-
-            $qbMocks[] = $qb;
         }
 
         $em = $this->createMock(EntityManagerInterface::class);
@@ -182,52 +131,15 @@ final class ClusterPersistenceServiceTest extends TestCase
     public function persistStreamingComputesMetadata(): void
     {
         $media  = $this->buildMediaSet();
-        $lookup = new readonly class($media) implements MemberMediaLookupInterface {
-            /** @param array<int, Media> $media */
-            public function __construct(private array $media)
-            {
-            }
+        $lookup = $this->createMediaLookup($media);
 
-            /**
-             * @return list<Media>
-             */
-            public function findByIds(array $ids, bool $onlyVideos = false): array
-            {
-                $result = [];
-
-                foreach ($ids as $id) {
-                    if (isset($this->media[$id])) {
-                        $result[] = $this->media[$id];
-                    }
-                }
-
-                return $result;
-            }
-        };
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturn($media[2]);
+        $coverPicker = $this->createCoverPicker($media[2]);
 
         $persisted = null;
 
         $em = self::createStub(EntityManagerInterface::class);
 
-        $query = self::getStubBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getResult'])
-            ->getStub();
-        $query->method('getResult')->willReturn([]);
-
-        $qb = self::getStubBuilder(QueryBuilder::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['select', 'from', 'where', 'andWhere', 'setParameter', 'getQuery'])
-            ->getStub();
-        $qb->method('select')->willReturnSelf();
-        $qb->method('from')->willReturnSelf();
-        $qb->method('where')->willReturnSelf();
-        $qb->method('andWhere')->willReturnSelf();
-        $qb->method('setParameter')->willReturnSelf();
-        $qb->method('getQuery')->willReturn($query);
+        $qb = $this->createFingerprintQuery([]);
 
         $em->method('createQueryBuilder')->willReturn($qb);
         $em->method('persist')->willReturnCallback(static function (object $entity) use (&$persisted): void {
@@ -236,16 +148,7 @@ final class ClusterPersistenceServiceTest extends TestCase
         $em->method('flush');
         $em->method('clear');
 
-        $selector = new class implements ClusterMemberSelectorInterface {
-            public int $calls = 0;
-
-            public function select(string $algorithm, array $memberIds, ?MemberSelectionContext $context = null): MemberSelectionResult
-            {
-                ++$this->calls;
-
-                return new MemberSelectionResult($memberIds, ['selector' => 'spy']);
-            }
-        };
+        $selector = new ClusterPersistenceSelectionSpy();
 
         $service = new ClusterPersistenceService(
             $em,
@@ -375,50 +278,13 @@ final class ClusterPersistenceServiceTest extends TestCase
     public function persistStreamingFlushesAfterEveryDraft(): void
     {
         $media  = $this->buildMediaSet();
-        $lookup = new readonly class($media) implements MemberMediaLookupInterface {
-            /** @param array<int, Media> $media */
-            public function __construct(private array $media)
-            {
-            }
+        $lookup = $this->createMediaLookup($media);
 
-            /**
-             * @return list<Media>
-             */
-            public function findByIds(array $ids, bool $onlyVideos = false): array
-            {
-                $result = [];
-
-                foreach ($ids as $id) {
-                    if (isset($this->media[$id])) {
-                        $result[] = $this->media[$id];
-                    }
-                }
-
-                return $result;
-            }
-        };
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturn(null);
+        $coverPicker = $this->createCoverPicker(null);
 
         $em = $this->createMock(EntityManagerInterface::class);
 
-        $query = self::getStubBuilder(Query::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['getResult'])
-            ->getStub();
-        $query->method('getResult')->willReturn([]);
-
-        $qb = self::getStubBuilder(QueryBuilder::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['select', 'from', 'where', 'andWhere', 'setParameter', 'getQuery'])
-            ->getStub();
-        $qb->method('select')->willReturnSelf();
-        $qb->method('from')->willReturnSelf();
-        $qb->method('where')->willReturnSelf();
-        $qb->method('andWhere')->willReturnSelf();
-        $qb->method('setParameter')->willReturnSelf();
-        $qb->method('getQuery')->willReturn($query);
+        $qb = $this->createFingerprintQuery([]);
 
         $em->expects(self::atLeastOnce())->method('createQueryBuilder')->willReturn($qb);
 
@@ -432,16 +298,7 @@ final class ClusterPersistenceServiceTest extends TestCase
         $em->expects(self::exactly(2))->method('flush');
         $em->expects(self::exactly(2))->method('clear');
 
-        $selector = new class implements ClusterMemberSelectorInterface {
-            public int $calls = 0;
-
-            public function select(string $algorithm, array $memberIds, ?MemberSelectionContext $context = null): MemberSelectionResult
-            {
-                ++$this->calls;
-
-                return new MemberSelectionResult($memberIds, ['selector' => 'spy']);
-            }
-        };
+        $selector = new ClusterPersistenceSelectionSpy();
 
         $service = new ClusterPersistenceService(
             $em,
@@ -483,42 +340,11 @@ final class ClusterPersistenceServiceTest extends TestCase
     {
         $media = $this->buildMediaSet();
 
-        $lookup = new readonly class($media) implements MemberMediaLookupInterface {
-            /** @param array<int, Media> $media */
-            public function __construct(private array $media)
-            {
-            }
+        $lookup = $this->createMediaLookup($media);
 
-            /**
-             * @return list<Media>
-             */
-            public function findByIds(array $ids, bool $onlyVideos = false): array
-            {
-                $result = [];
+        $coverPicker = $this->createCoverPicker($media[1]);
 
-                foreach ($ids as $id) {
-                    if (isset($this->media[$id])) {
-                        $result[] = $this->media[$id];
-                    }
-                }
-
-                return $result;
-            }
-        };
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturn($media[1]);
-
-        $selector = new class implements ClusterMemberSelectorInterface {
-            public int $calls = 0;
-
-            public function select(string $algorithm, array $memberIds, ?MemberSelectionContext $context = null): MemberSelectionResult
-            {
-                ++$this->calls;
-
-                return new MemberSelectionResult($memberIds, ['selector' => 'spy']);
-            }
-        };
+        $selector = new ClusterPersistenceSelectionSpy();
 
         $em = self::createStub(EntityManagerInterface::class);
 
@@ -600,38 +426,11 @@ final class ClusterPersistenceServiceTest extends TestCase
     {
         $media = $this->buildMediaSet();
 
-        $lookup = new readonly class($media) implements MemberMediaLookupInterface {
-            /** @param array<int, Media> $media */
-            public function __construct(private array $media)
-            {
-            }
+        $lookup = $this->createMediaLookup($media);
 
-            /**
-             * @return list<Media>
-             */
-            public function findByIds(array $ids, bool $onlyVideos = false): array
-            {
-                $result = [];
+        $selector = new ClusterPersistenceSelectionSpy();
 
-                foreach ($ids as $id) {
-                    if (isset($this->media[$id])) {
-                        $result[] = $this->media[$id];
-                    }
-                }
-
-                return $result;
-            }
-        };
-
-        $selector = new class implements ClusterMemberSelectorInterface {
-            public function select(string $algorithm, array $memberIds, ?MemberSelectionContext $context = null): MemberSelectionResult
-            {
-                return new MemberSelectionResult($memberIds, ['selector' => 'spy']);
-            }
-        };
-
-        $coverPicker = self::createStub(CoverPickerInterface::class);
-        $coverPicker->method('pickCover')->willReturn($media[1]);
+        $coverPicker = $this->createCoverPicker($media[1]);
 
         $service = new ClusterPersistenceService(
             self::createStub(EntityManagerInterface::class),
@@ -665,6 +464,73 @@ final class ClusterPersistenceServiceTest extends TestCase
         self::assertSame([
             ['decision' => 'merge', 'winner' => 'abc', 'role' => 'winner'],
         ], $metadata['meta']['merges']);
+    }
+
+    /** @param array<int, Media> $media */
+    private function createMediaLookup(array $media): MemberMediaLookupInterface
+    {
+        return new readonly class($media) implements MemberMediaLookupInterface {
+            /** @param array<int, Media> $media */
+            public function __construct(private array $media)
+            {
+            }
+
+            /**
+             * @return list<Media>
+             */
+            public function findByIds(array $ids, bool $onlyVideos = false): array
+            {
+                $result = [];
+
+                foreach ($ids as $id) {
+                    if (isset($this->media[$id])) {
+                        $result[] = $this->media[$id];
+                    }
+                }
+
+                return $result;
+            }
+        };
+    }
+
+    private function createCoverPicker(?Media $cover): CoverPickerInterface
+    {
+        $coverPicker = self::createStub(CoverPickerInterface::class);
+        $coverPicker->method('pickCover')->willReturn($cover);
+
+        return $coverPicker;
+    }
+
+    /**
+     * @param list<array{alg:string,fp:string}> $rows
+     * @param (Closure(mixed):void)|null        $captureFingerprints
+     */
+    private function createFingerprintQuery(array $rows, ?Closure $captureFingerprints = null): QueryBuilder&Stub
+    {
+        $query = self::getStubBuilder(Query::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getResult'])
+            ->getStub();
+        $query->method('getResult')->willReturn($rows);
+
+        $qb = self::getStubBuilder(QueryBuilder::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['select', 'from', 'where', 'andWhere', 'setParameter', 'getQuery'])
+            ->getStub();
+        $qb->method('select')->willReturnSelf();
+        $qb->method('from')->willReturnSelf();
+        $qb->method('where')->willReturnSelf();
+        $qb->method('andWhere')->willReturnSelf();
+        $qb->method('setParameter')->willReturnCallback(static function (string $param, mixed $value) use ($captureFingerprints, $qb): QueryBuilder {
+            if ($param === 'fps' && $captureFingerprints instanceof Closure) {
+                $captureFingerprints($value);
+            }
+
+            return $qb;
+        });
+        $qb->method('getQuery')->willReturn($query);
+
+        return $qb;
     }
 
     private function createPolicyProvider(): SelectionPolicyProvider
@@ -772,5 +638,22 @@ final class ClusterPersistenceServiceTest extends TestCase
     private function setId(object $entity, int $id): void
     {
         $this->assignEntityId($entity, $id);
+    }
+}
+
+/**
+ * Records reselection without changing the order of the requested members.
+ *
+ * @internal
+ */
+final class ClusterPersistenceSelectionSpy implements ClusterMemberSelectorInterface
+{
+    public int $calls = 0;
+
+    public function select(string $algorithm, array $memberIds, ?MemberSelectionContext $context = null): MemberSelectionResult
+    {
+        ++$this->calls;
+
+        return new MemberSelectionResult($memberIds, ['selector' => 'spy']);
     }
 }

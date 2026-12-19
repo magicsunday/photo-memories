@@ -18,7 +18,7 @@ use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
 use MagicSunday\Memories\Contract\Metadata\BurstCandidateLookupInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Support\ImageOrVideoSupportTrait;
+use MagicSunday\Memories\Support\MimeType;
 
 use function abs;
 use function array_map;
@@ -35,15 +35,13 @@ use function usort;
  */
 final readonly class BurstDetector implements SingleMetadataExtractorInterface
 {
-    use ImageOrVideoSupportTrait;
-
     public function __construct(private BurstCandidateLookupInterface $candidateLookup)
     {
     }
 
     public function supports(string $filepath, Media $media): bool
     {
-        return $this->supportsImageOrVideoMime($media);
+        return MimeType::isImageOrVideo($media->getMime());
     }
 
     public function extract(string $filepath, Media $media): Media

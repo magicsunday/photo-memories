@@ -14,13 +14,10 @@ namespace MagicSunday\Memories\Clusterer;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterLocationMetadataTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\LocalTimeHelper;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterDraftEnrichmentTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
+use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
+use MagicSunday\Memories\Clusterer\Service\LocalTimeHelper;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Utility\CalendarFeatureHelper;
 use MagicSunday\Memories\Utility\LocationHelper;
@@ -36,11 +33,8 @@ use function substr;
  */
 final readonly class DayAlbumClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use MediaFilterTrait;
-    use ClusterBuildHelperTrait;
-    use ClusterLocationMetadataTrait;
-    use ContextualClusterBridgeTrait;
-    use ProgressAwareClusterTrait;
+    use ClusterDraftEnrichmentTrait;
+    use DefaultClusterProgressTrait;
 
     private ClusterQualityAggregator $qualityAggregator;
 
@@ -221,21 +215,5 @@ final readonly class DayAlbumClusterStrategy implements ClusterStrategyInterface
         $aesthetics = $qualityParams['aesthetics_score'];
 
         return $aesthetics !== null && $aesthetics >= 0.6;
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

@@ -14,11 +14,8 @@ namespace MagicSunday\Memories\Clusterer;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ClusterLocationMetadataTrait;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\LocalTimeHelper;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\LocalTimeHelper;
+use MagicSunday\Memories\Clusterer\Service\PlaceTimelineStrategyTrait;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Utility\LocationHelper;
 use MagicSunday\Memories\Utility\MediaMath;
@@ -32,10 +29,7 @@ use function usort;
  */
 final readonly class NewYearEveClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use ContextualClusterBridgeTrait;
-    use MediaFilterTrait;
-    use ClusterLocationMetadataTrait;
-    use ProgressAwareClusterTrait;
+    use PlaceTimelineStrategyTrait;
 
     public function __construct(
         private LocalTimeHelper $localTimeHelper,
@@ -116,21 +110,5 @@ final readonly class NewYearEveClusterStrategy implements ClusterStrategyInterfa
         }
 
         return $out;
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

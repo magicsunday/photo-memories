@@ -12,17 +12,15 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Test\Unit\Service\Indexing;
 
 use DateTimeImmutable;
-use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\EntityRepository;
-use MagicSunday\Memories\Clusterer\Contract\TimezoneResolverInterface;
-use MagicSunday\Memories\Contract\Indexing\DuplicateDistanceRecorderInterface;
+use MagicSunday\Memories\Contract\Hash\FastHashGeneratorInterface;
 use MagicSunday\Memories\Contract\Indexing\FinalizableMediaIngestionStageInterface;
-use MagicSunday\Memories\Contract\PerceptualHashCandidateLookupInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
-use MagicSunday\Memories\Service\Hash\Contract\FastHashGeneratorInterface;
+use MagicSunday\Memories\Repository\MediaDuplicateRepository;
+use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Indexing\DefaultMediaIngestionPipeline;
+use MagicSunday\Memories\Service\Indexing\PersistedMediaTracker;
 use MagicSunday\Memories\Service\Indexing\Stage\BurstLiveStage;
 use MagicSunday\Memories\Service\Indexing\Stage\ContentKindStage;
 use MagicSunday\Memories\Service\Indexing\Stage\DuplicateHandlingStage;
@@ -38,15 +36,12 @@ use MagicSunday\Memories\Service\Indexing\Stage\QualityStage;
 use MagicSunday\Memories\Service\Indexing\Stage\SceneStage;
 use MagicSunday\Memories\Service\Indexing\Stage\ThumbnailGenerationStage;
 use MagicSunday\Memories\Service\Indexing\Stage\TimeStage;
-use MagicSunday\Memories\Service\Indexing\Support\PersistedMediaTracker;
-use MagicSunday\Memories\Service\Metadata\DaypartEnricher;
 use MagicSunday\Memories\Service\Metadata\MetadataFeatureVersion;
-use MagicSunday\Memories\Service\Metadata\MetadataQaInspector;
 use MagicSunday\Memories\Service\Metadata\MetadataQaReportCollector;
 use MagicSunday\Memories\Service\Metadata\SingleMetadataExtractorInterface;
-use MagicSunday\Memories\Service\Metadata\SolarEnricher;
-use MagicSunday\Memories\Service\Metadata\Support\CaptureTimeResolver;
 use MagicSunday\Memories\Service\Thumbnail\ThumbnailServiceInterface;
+use MagicSunday\Memories\Test\Support\Fixtures\MetadataQaInspectorFixture;
+use MagicSunday\Memories\Test\Support\MediaLookupExpectationsTrait;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -69,6 +64,8 @@ use function unlink;
 #[CoversClass(DefaultMediaIngestionPipeline::class)]
 final class DefaultMediaIngestionPipelineTest extends TestCase
 {
+    use MediaLookupExpectationsTrait;
+
     /**
      * @var list<string>
      */
@@ -106,20 +103,9 @@ final class DefaultMediaIngestionPipelineTest extends TestCase
 
         $fastHash = 'feedfacecafe1234';
 
-        $repository = $this->getMockBuilder(EntityRepository::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['findOneBy'])
-            ->getMock();
-        $repository->expects(self::once())
-            ->method('findOneBy')
-            ->with(['fastChecksumXxhash64' => $fastHash])
-            ->willReturn($media);
+        $repository = $this->expectMediaFoundByFastHash($fastHash, $media);
 
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects(self::once())
-            ->method('getRepository')
-            ->with(Media::class)
-            ->willReturn($repository);
+        $entityManager = $this->expectMediaRepositoryLookup($repository);
         $entityManager->expects(self::never())->method('persist');
         $entityManager->expects(self::never())->method('flush');
         $entityManager->expects(self::never())->method('clear');
@@ -130,20 +116,9 @@ final class DefaultMediaIngestionPipelineTest extends TestCase
         $extractors = $this->createExtractorMap();
         $this->expectNoExtractorInteractions($extractors);
 
-        $fastHashGenerator = $this->createMock(FastHashGeneratorInterface::class);
-        $fastHashGenerator->expects(self::once())
-            ->method('hash')
-            ->with($path)
-            ->willReturn($fastHash);
+        $fastHashGenerator = $this->expectFastHashForPath($path, $fastHash);
 
-        $pipeline = $this->createPipeline(
-            $entityManager,
-            $thumbnailService,
-            $extractors,
-            ['jpg'],
-            [],
-            $fastHashGenerator
-        );
+        $pipeline = $this->createJpegPipeline($entityManager, $thumbnailService, $extractors, $fastHashGenerator);
 
         $result = $pipeline->process($path, false, false, false, false, $output);
 
@@ -161,32 +136,9 @@ final class DefaultMediaIngestionPipelineTest extends TestCase
 
         $fastHash = '1122334455667788';
 
-        $repository = $this->getMockBuilder(EntityRepository::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['findOneBy'])
-            ->getMock();
-        $repository->expects(self::exactly(2))
-            ->method('findOneBy')
-            ->willReturnCallback(function (array $criteria) use ($fastHash, $checksum): ?Media {
-                static $call = 0;
-                ++$call;
+        $repository = $this->expectNoMediaForHashes($fastHash, $checksum);
 
-                if ($call === 1) {
-                    self::assertSame(['fastChecksumXxhash64' => $fastHash], $criteria);
-
-                    return null;
-                }
-
-                self::assertSame(['checksum' => $checksum], $criteria);
-
-                return null;
-            });
-
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects(self::once())
-            ->method('getRepository')
-            ->with(Media::class)
-            ->willReturn($repository);
+        $entityManager  = $this->expectMediaRepositoryLookup($repository);
         $persistedMedia = null;
         $entityManager->expects(self::once())
             ->method('persist')
@@ -204,27 +156,8 @@ final class DefaultMediaIngestionPipelineTest extends TestCase
         $entityManager->expects(self::never())
             ->method('clear');
 
-        $thumbnailService = $this->createMock(ThumbnailServiceInterface::class);
-        $thumbnailService->expects(self::never())->method('generateAll');
-
-        $extractors = $this->createExtractorMap();
-        $callLog    = [];
-        $this->configureExtractorOrderExpectations($extractors, $callLog);
-
-        $fastHashGenerator = $this->createMock(FastHashGeneratorInterface::class);
-        $fastHashGenerator->expects(self::once())
-            ->method('hash')
-            ->with($path)
-            ->willReturn($fastHash);
-
-        $pipeline = $this->createPipeline(
-            $entityManager,
-            $thumbnailService,
-            $extractors,
-            ['jpg'],
-            [],
-            $fastHashGenerator
-        );
+        $callLog  = [];
+        $pipeline = $this->createExtractingJpegPipeline($entityManager, $path, $fastHash, $callLog);
 
         $result = $pipeline->process($path, true, false, false, false, $output);
         $pipeline->finalize(false);
@@ -247,20 +180,9 @@ final class DefaultMediaIngestionPipelineTest extends TestCase
         $existing->setFeatureVersion(MetadataFeatureVersion::PIPELINE_VERSION - 1);
         $existing->setIndexedAt(new DateTimeImmutable('-1 hour'));
 
-        $repository = $this->getMockBuilder(EntityRepository::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['findOneBy'])
-            ->getMock();
-        $repository->expects(self::once())
-            ->method('findOneBy')
-            ->with(['fastChecksumXxhash64' => $fastHash])
-            ->willReturn($existing);
+        $repository = $this->expectMediaFoundByFastHash($fastHash, $existing);
 
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects(self::once())
-            ->method('getRepository')
-            ->with(Media::class)
-            ->willReturn($repository);
+        $entityManager = $this->expectMediaRepositoryLookup($repository);
         $entityManager->expects(self::once())
             ->method('persist')
             ->with($existing);
@@ -277,27 +199,8 @@ final class DefaultMediaIngestionPipelineTest extends TestCase
         $entityManager->expects(self::never())
             ->method('clear');
 
-        $thumbnailService = $this->createMock(ThumbnailServiceInterface::class);
-        $thumbnailService->expects(self::never())->method('generateAll');
-
-        $extractors = $this->createExtractorMap();
-        $callLog    = [];
-        $this->configureExtractorOrderExpectations($extractors, $callLog);
-
-        $fastHashGenerator = $this->createMock(FastHashGeneratorInterface::class);
-        $fastHashGenerator->expects(self::once())
-            ->method('hash')
-            ->with($path)
-            ->willReturn($fastHash);
-
-        $pipeline = $this->createPipeline(
-            $entityManager,
-            $thumbnailService,
-            $extractors,
-            ['jpg'],
-            [],
-            $fastHashGenerator
-        );
+        $callLog  = [];
+        $pipeline = $this->createExtractingJpegPipeline($entityManager, $path, $fastHash, $callLog);
 
         $result = $pipeline->process($path, false, false, false, false, $output);
         $pipeline->finalize(false);
@@ -325,18 +228,43 @@ final class DefaultMediaIngestionPipelineTest extends TestCase
         $fastHashGenerator = $this->createMock(FastHashGeneratorInterface::class);
         $fastHashGenerator->expects(self::never())->method('hash');
 
-        $pipeline = $this->createPipeline(
-            $entityManager,
-            $thumbnailService,
-            $extractors,
-            ['jpg'],
-            [],
-            $fastHashGenerator
-        );
+        $pipeline = $this->createJpegPipeline($entityManager, $thumbnailService, $extractors, $fastHashGenerator);
 
         $result = $pipeline->process($path, false, false, false, true, $output);
 
         self::assertNull($result);
+    }
+
+    /**
+     * @param list<string> $callLog
+     */
+    private function createExtractingJpegPipeline(
+        EntityManagerInterface $entityManager,
+        string $path,
+        string $fastHash,
+        array &$callLog,
+    ): DefaultMediaIngestionPipeline {
+        $thumbnailService = $this->createMock(ThumbnailServiceInterface::class);
+        $thumbnailService->expects(self::never())->method('generateAll');
+
+        $extractors = $this->createExtractorMap();
+        $this->configureExtractorOrderExpectations($extractors, $callLog);
+
+        $fastHashGenerator = $this->expectFastHashForPath($path, $fastHash);
+
+        return $this->createJpegPipeline($entityManager, $thumbnailService, $extractors, $fastHashGenerator);
+    }
+
+    /**
+     * @param array<string, array<string, SingleMetadataExtractorInterface&MockObject>> $extractors
+     */
+    private function createJpegPipeline(
+        EntityManagerInterface $entityManager,
+        ThumbnailServiceInterface $thumbnailService,
+        array $extractors,
+        FastHashGeneratorInterface $fastHashGenerator,
+    ): DefaultMediaIngestionPipeline {
+        return $this->createPipeline($entityManager, $thumbnailService, $extractors, ['jpg'], [], $fastHashGenerator);
     }
 
     /**
@@ -475,23 +403,23 @@ final class DefaultMediaIngestionPipelineTest extends TestCase
         ?array $imageExtensions,
         ?array $videoExtensions,
         ?FastHashGeneratorInterface $fastHashGenerator = null,
-        ?PerceptualHashCandidateLookupInterface $candidateLookup = null,
-        ?DuplicateDistanceRecorderInterface $duplicateRecorder = null,
+        ?MediaRepository $mediaRepository = null,
+        ?MediaDuplicateRepository $duplicateRepository = null,
     ): DefaultMediaIngestionPipeline {
         $fastHashGenerator ??= $this->createMock(FastHashGeneratorInterface::class);
 
-        if (!$candidateLookup instanceof PerceptualHashCandidateLookupInterface) {
-            $candidateLookup = $this->createMock(PerceptualHashCandidateLookupInterface::class);
-            $candidateLookup->expects(self::never())->method('findNearestByPhash');
+        if (!$mediaRepository instanceof MediaRepository) {
+            $mediaRepository = $this->createMock(MediaRepository::class);
+            $mediaRepository->expects(self::never())->method('findNearestByPhash');
         }
 
-        if (!$duplicateRecorder instanceof DuplicateDistanceRecorderInterface) {
-            $duplicateRecorder = $this->createMock(DuplicateDistanceRecorderInterface::class);
-            $duplicateRecorder->expects(self::never())->method('recordDistance');
+        if (!$duplicateRepository instanceof MediaDuplicateRepository) {
+            $duplicateRepository = $this->createMock(MediaDuplicateRepository::class);
+            $duplicateRepository->expects(self::never())->method('recordDistance');
         }
 
         $tracker            = new PersistedMediaTracker();
-        $nearDuplicateStage = new NearDuplicateStage($entityManager, $candidateLookup, $duplicateRecorder);
+        $nearDuplicateStage = new NearDuplicateStage($entityManager, $mediaRepository, $duplicateRepository);
         $burstDetector      = $extractors['burst']['detector'];
         $livePairLinker     = $extractors['burst']['livePair'];
         $postFlushStage     = new readonly class($tracker) implements FinalizableMediaIngestionStageInterface {
@@ -526,7 +454,7 @@ final class DefaultMediaIngestionPipelineTest extends TestCase
                 $extractors['time']['calendar'],
                 $extractors['time']['daypart'],
                 $extractors['time']['solar'],
-                $this->createMetadataQaInspector(),
+                MetadataQaInspectorFixture::create(),
                 new MetadataQaReportCollector(),
             ),
             new GeoStage($extractors['geo']['feature'], $extractors['geo']['staypoint']),
@@ -586,34 +514,5 @@ final class DefaultMediaIngestionPipelineTest extends TestCase
         $this->tempFiles[] = $path;
 
         return $path;
-    }
-
-    private function createMetadataQaInspector(): MetadataQaInspector
-    {
-        $timezoneResolver = new class implements TimezoneResolverInterface {
-            public function resolveMediaTimezone(Media $media, DateTimeImmutable $takenAt, array $home): DateTimeZone
-            {
-                return new DateTimeZone('UTC');
-            }
-
-            public function resolveSummaryTimezone(array $summary, array $home): DateTimeZone
-            {
-                return new DateTimeZone('UTC');
-            }
-
-            public function determineLocalTimezoneOffset(array $offsetVotes, array $home): int
-            {
-                return 0;
-            }
-
-            public function determineLocalTimezoneIdentifier(array $identifierVotes, array $home, ?int $offset): string
-            {
-                return 'UTC';
-            }
-        };
-
-        $resolver = new CaptureTimeResolver($timezoneResolver);
-
-        return new MetadataQaInspector(new DaypartEnricher($resolver), new SolarEnricher($resolver));
     }
 }

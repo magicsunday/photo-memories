@@ -11,24 +11,23 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Service\Metadata;
 
+use MagicSunday\Memories\Adapter\Metadata\FfmpegVideoPosterFrameExtractor;
+use MagicSunday\Memories\Adapter\Metadata\PreferredImageAdapterFactory;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Metadata\Quality\MediaQualityAggregator;
 use MagicSunday\Memories\Service\Metadata\VisionSignatureExtractor;
+use MagicSunday\Memories\Test\Support\Fixtures\PosterFrameStubFixture;
 use MagicSunday\Memories\Test\Support\GdColorAllocationTrait;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use ReflectionClass;
-use Symfony\Component\Process\Process;
-use Throwable;
 
 use function file_put_contents;
 use function filesize;
 use function imagecreatetruecolor;
 use function imagefilledrectangle;
 use function imagepng;
-use function is_file;
-use function sprintf;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -41,7 +40,7 @@ final class VisionSignatureExtractorTest extends TestCase
     #[Test]
     public function motionBlurScorePrefersSharpPatterns(): void
     {
-        $extractor = new VisionSignatureExtractor(new MediaQualityAggregator(), 32);
+        $extractor = new VisionSignatureExtractor(new PreferredImageAdapterFactory(), new FfmpegVideoPosterFrameExtractor(), new MediaQualityAggregator(), 32);
 
         $reflection = new ReflectionClass($extractor);
         $method     = $reflection->getMethod('motionBlurScore');
@@ -75,7 +74,7 @@ final class VisionSignatureExtractorTest extends TestCase
                 size: (int) filesize($imagePath),
             );
 
-            $extractor = new VisionSignatureExtractor(new MediaQualityAggregator(), 16);
+            $extractor = new VisionSignatureExtractor(new PreferredImageAdapterFactory(), new FfmpegVideoPosterFrameExtractor(), new MediaQualityAggregator(), 16);
             $extractor->extract($imagePath, $media);
 
             self::assertSame(2400, $media->getWidth());
@@ -103,7 +102,7 @@ final class VisionSignatureExtractorTest extends TestCase
                 size: (int) filesize($imagePath),
             );
 
-            $extractor = new VisionSignatureExtractor(new MediaQualityAggregator(), 16);
+            $extractor = new VisionSignatureExtractor(new PreferredImageAdapterFactory(), new FfmpegVideoPosterFrameExtractor(), new MediaQualityAggregator(), 16);
             $extractor->extract($imagePath, $media);
 
             self::assertTrue($media->isPortrait());
@@ -131,7 +130,7 @@ final class VisionSignatureExtractorTest extends TestCase
                 size: (int) filesize($imagePath),
             );
 
-            $extractor = new VisionSignatureExtractor(new MediaQualityAggregator(), 16);
+            $extractor = new VisionSignatureExtractor(new PreferredImageAdapterFactory(), new FfmpegVideoPosterFrameExtractor(), new MediaQualityAggregator(), 16);
             $extractor->extract($imagePath, $media);
 
             self::assertNotNull($media->getQualityClipping());
@@ -162,7 +161,7 @@ final class VisionSignatureExtractorTest extends TestCase
         $ffmpeg  = $this->fixturePath('bin/mock-ffmpeg');
         $ffprobe = $this->fixturePath('bin/mock-ffprobe');
 
-        $this->skipUnlessPosterStubIsExecutable($ffmpeg);
+        PosterFrameStubFixture::skipUnlessExecutable($ffmpeg);
 
         try {
             $media = $this->makeMedia(
@@ -179,11 +178,10 @@ final class VisionSignatureExtractorTest extends TestCase
             );
 
             $extractor = new VisionSignatureExtractor(
+                new PreferredImageAdapterFactory(),
+                new FfmpegVideoPosterFrameExtractor($ffmpeg, $ffprobe, 1.0),
                 new MediaQualityAggregator(),
                 16,
-                $ffmpeg,
-                $ffprobe,
-                1.0,
             );
 
             $extractor->extract($videoPath, $media);
@@ -335,54 +333,5 @@ final class VisionSignatureExtractorTest extends TestCase
         }
 
         return $matrix;
-    }
-
-    /**
-     * Skips the test unless the mock ffmpeg poster stub can actually emit a JPEG
-     * in this environment.
-     *
-     * The stub uses a "#!/usr/bin/env php" shebang; when that interpreter has no
-     * GD extension (for instance under a hardened CLI that disables ini loading)
-     * it cannot produce a poster frame and the extractor legitimately yields no
-     * signature. That is an environment limitation, not a regression, so the test
-     * is skipped rather than failed. Environments with a GD-capable interpreter
-     * run the assertions normally.
-     *
-     * @param string $ffmpeg Absolute path to the mock ffmpeg stub
-     */
-    private function skipUnlessPosterStubIsExecutable(string $ffmpeg): void
-    {
-        $probe = tempnam(sys_get_temp_dir(), 'poster_probe_');
-
-        if ($probe === false) {
-            self::markTestSkipped('Unable to create a poster-frame probe file.');
-        }
-
-        $posterProbe = $probe . '.jpg';
-        unlink($probe);
-
-        $process = new Process([$ffmpeg, $posterProbe]);
-
-        try {
-            $process->run();
-        } catch (Throwable $throwable) {
-            self::markTestSkipped(sprintf(
-                'The poster-frame ffmpeg stub cannot be executed here: %s',
-                $throwable->getMessage(),
-            ));
-        }
-
-        $produced = $process->isSuccessful() && is_file($posterProbe);
-
-        if (is_file($posterProbe)) {
-            unlink($posterProbe);
-        }
-
-        if (!$produced) {
-            self::markTestSkipped(
-                'The poster-frame ffmpeg stub is unavailable in this environment '
-                . '(its "#!/usr/bin/env php" interpreter cannot emit a JPEG, e.g. the GD extension is disabled).'
-            );
-        }
     }
 }

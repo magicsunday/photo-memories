@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Feed;
 
+use MagicSunday\Memories\Support\ScalarText;
 use Stringable;
 
 use function array_key_exists;
@@ -22,8 +23,6 @@ use function count;
 use function implode;
 use function in_array;
 use function is_array;
-use function is_float;
-use function is_int;
 use function is_scalar;
 use function is_string;
 use function sprintf;
@@ -369,7 +368,7 @@ final readonly class StoryboardTextGenerator
         $filtered = [];
 
         foreach ($items as $item) {
-            $value = $this->normalizeScalarString($item);
+            $value = ScalarText::trimOrNull($item);
 
             if ($value === null) {
                 continue;
@@ -439,24 +438,5 @@ final readonly class StoryboardTextGenerator
         }
 
         return $catalogue[$locale];
-    }
-
-    private function normalizeScalarString(mixed $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        if (is_string($value)) {
-            $trimmed = trim($value);
-        } elseif ($value instanceof Stringable) {
-            $trimmed = trim((string) $value);
-        } elseif (is_int($value) || is_float($value)) {
-            $trimmed = trim((string) $value);
-        } else {
-            return null;
-        }
-
-        return $trimmed === '' ? null : $trimmed;
     }
 }

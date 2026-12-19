@@ -12,18 +12,19 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata;
 
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Support\PathTokensTrait;
 
+use function preg_split;
 use function str_contains;
+use function str_replace;
 use function str_starts_with;
+use function strlen;
+use function strtolower;
 
 /**
  * Adds path tokens and filename-based hint.
  */
 final class FilenameKeywordExtractor implements SingleMetadataExtractorInterface
 {
-    use PathTokensTrait;
-
     public function supports(string $filepath, Media $media): bool
     {
         return true;
@@ -46,6 +47,30 @@ final class FilenameKeywordExtractor implements SingleMetadataExtractorInterface
         $media->setFeatureBag($bag);
 
         return $media;
+    }
+
+    /** @return list<string> */
+    private function tokenizePath(string $path): array
+    {
+        $lower  = strtolower($path);
+        $delims = ['/', '\\', '-', '_', '.', ' '];
+        $tmp    = str_replace($delims, ' ', $lower);
+        $parts  = preg_split('~\s+~', $tmp);
+
+        if ($parts === false) {
+            $parts = [];
+        }
+
+        /** @var list<string> $out */
+        $out = [];
+
+        foreach ($parts as $p) {
+            if ($p !== '' && strlen($p) <= 64) {
+                $out[] = $p;
+            }
+        }
+
+        return $out;
     }
 
     /** @param list<string> $tokens */

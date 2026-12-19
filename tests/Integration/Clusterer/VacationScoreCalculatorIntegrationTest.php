@@ -11,22 +11,16 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Integration\Clusterer;
 
-use Closure;
 use DateInterval;
 use DateTimeImmutable;
 use DateTimeZone;
-use MagicSunday\Memories\Clusterer\Selection\SelectionProfileProvider;
 use MagicSunday\Memories\Clusterer\Selection\VacationSelectionOptions;
+use MagicSunday\Memories\Clusterer\Service\StaypointIndex;
 use MagicSunday\Memories\Clusterer\Service\VacationScoreCalculator;
-use MagicSunday\Memories\Clusterer\Support\StaypointIndex;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Clusterer\Scoring\NullHolidayResolver;
-use MagicSunday\Memories\Service\Clusterer\Title\LocalizedDateFormatter;
-use MagicSunday\Memories\Service\Clusterer\Title\RouteSummarizer;
-use MagicSunday\Memories\Service\Clusterer\Title\StoryTitleBuilder;
+use MagicSunday\Memories\Test\Support\Fixtures\VacationScoreCalculatorFixture;
 use MagicSunday\Memories\Test\TestCase;
 use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\RecordingMonitoringEmitter;
-use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\VacationTestMemberSelector;
 use MagicSunday\Memories\Utility\LocationHelper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -41,7 +35,7 @@ final class VacationScoreCalculatorIntegrationTest extends TestCase
         $emitter        = new RecordingMonitoringEmitter();
         $options        = new VacationSelectionOptions(targetTotal: 3, maxPerDay: 3);
         $referenceDate  = new DateTimeImmutable('2024-04-15 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: $options,
             emitter: $emitter,
@@ -123,7 +117,7 @@ final class VacationScoreCalculatorIntegrationTest extends TestCase
         ];
 
         $referenceDate = new DateTimeImmutable('2024-04-20 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator    = $this->createCalculator(
+        $calculator    = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: $selectionOptions,
             curationFilter: $filter,
@@ -209,48 +203,6 @@ final class VacationScoreCalculatorIntegrationTest extends TestCase
         self::assertSame($runMetrics['raw_member_count'], $metricsEvent['context']['raw_member_count']);
         self::assertSame($runMetrics['minimum_member_floor'], $metricsEvent['context']['minimum_member_floor']);
         self::assertSame($runMetrics['min_items_per_day'], $metricsEvent['context']['min_items_per_day']);
-    }
-
-    /**
-     * @param array<string, mixed> $telemetryOverrides
-     */
-    private function createCalculator(
-        LocationHelper $locationHelper,
-        ?VacationSelectionOptions $options = null,
-        ?Closure $curationFilter = null,
-        array $telemetryOverrides = [],
-        ?RecordingMonitoringEmitter $emitter = null,
-        string $timezone = 'Europe/Berlin',
-        float $movementThresholdKm = 35.0,
-        int $minAwayDays = 3,
-        int $minItemsPerDay = 4,
-        int $minimumMemberFloor = 0,
-        int $minMembers = 0,
-        ?DateTimeImmutable $referenceDate = null,
-        bool $enforceDynamicMinimum = false,
-    ): VacationScoreCalculator {
-        $defaultOptions    = $options ?? new VacationSelectionOptions();
-        $selectionProfiles = new SelectionProfileProvider($defaultOptions, 'vacation');
-        $routeSummarizer   = new RouteSummarizer();
-        $dateFormatter     = new LocalizedDateFormatter();
-        $storyTitleBuilder = new StoryTitleBuilder($routeSummarizer, $dateFormatter);
-
-        return new VacationScoreCalculator(
-            locationHelper: $locationHelper,
-            memberSelector: new VacationTestMemberSelector($curationFilter, $telemetryOverrides),
-            selectionProfiles: $selectionProfiles,
-            storyTitleBuilder: $storyTitleBuilder,
-            holidayResolver: new NullHolidayResolver(),
-            timezone: $timezone,
-            movementThresholdKm: $movementThresholdKm,
-            minAwayDays: $minAwayDays,
-            minItemsPerDay: $minItemsPerDay,
-            minimumMemberFloor: $minimumMemberFloor,
-            minMembers: $minMembers,
-            monitoringEmitter: $emitter,
-            referenceDate: $referenceDate,
-            enforceDynamicMinimum: $enforceDynamicMinimum,
-        );
     }
 
     /**

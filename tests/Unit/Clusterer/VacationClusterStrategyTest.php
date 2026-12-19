@@ -19,26 +19,15 @@ use LogicException;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Clusterer\Context;
 use MagicSunday\Memories\Clusterer\Contract\DaySummaryBuilderInterface;
-use MagicSunday\Memories\Clusterer\Contract\HomeLocatorInterface;
 use MagicSunday\Memories\Clusterer\Contract\VacationSegmentAssemblerInterface;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\AwayFlagStage;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\DensityStage;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\GpsMetricsStage;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\InitializationStage;
-use MagicSunday\Memories\Clusterer\DefaultDaySummaryBuilder;
 use MagicSunday\Memories\Clusterer\DefaultHomeLocator;
 use MagicSunday\Memories\Clusterer\DefaultVacationSegmentAssembler;
 use MagicSunday\Memories\Clusterer\Selection\SelectionProfileProvider;
 use MagicSunday\Memories\Clusterer\Selection\VacationSelectionOptions;
-use MagicSunday\Memories\Clusterer\Service\BaseLocationResolver;
-use MagicSunday\Memories\Clusterer\Service\PoiClassifier;
 use MagicSunday\Memories\Clusterer\Service\RunDetector;
-use MagicSunday\Memories\Clusterer\Service\StaypointDetector;
-use MagicSunday\Memories\Clusterer\Service\TimezoneResolver;
+use MagicSunday\Memories\Clusterer\Service\StaypointIndex;
 use MagicSunday\Memories\Clusterer\Service\TransportDayExtender;
 use MagicSunday\Memories\Clusterer\Service\VacationScoreCalculator;
-use MagicSunday\Memories\Clusterer\Support\GeoDbscanHelper;
-use MagicSunday\Memories\Clusterer\Support\StaypointIndex;
 use MagicSunday\Memories\Clusterer\VacationClusterStrategy;
 use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
 use MagicSunday\Memories\Entity\Location;
@@ -55,6 +44,9 @@ use MagicSunday\Memories\Service\Clusterer\Title\LocalizedDateFormatter;
 use MagicSunday\Memories\Service\Clusterer\Title\RouteSummarizer;
 use MagicSunday\Memories\Service\Clusterer\Title\StoryTitleBuilder;
 use MagicSunday\Memories\Service\Feed\CoverPickerInterface;
+use MagicSunday\Memories\Test\Support\Fixtures\FixedHomeLocator;
+use MagicSunday\Memories\Test\Support\Fixtures\LocalTimezonePhotoFixtures;
+use MagicSunday\Memories\Test\Support\Fixtures\VacationDaySummaryBuilderFixture;
 use MagicSunday\Memories\Test\TestCase;
 use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\FixedDaySummaryBuilder;
 use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\RecordingMonitoringEmitter;
@@ -69,6 +61,8 @@ use Symfony\Component\Yaml\Yaml;
 #[CoversClass(VacationClusterStrategy::class)]
 final class VacationClusterStrategyTest extends TestCase
 {
+    use LocalTimezonePhotoFixtures;
+
     #[Test]
     public function ensuresDeterministicChronologicalOrdering(): void
     {
@@ -109,28 +103,7 @@ final class VacationClusterStrategyTest extends TestCase
             'timezone_offset' => 60,
         ];
 
-        $homeLocator = new class($home) implements HomeLocatorInterface {
-            /**
-             * @param array{lat:float,lon:float,radius_km:float,country:string|null,timezone_offset:int|null} $home
-             */
-            public function __construct(private array $home)
-            {
-            }
-
-            public function determineHome(array $items): array
-            {
-                return $this->home;
-            }
-
-            public function getConfiguredHome(): array
-            {
-                return [
-                    'lat'       => $this->home['lat'],
-                    'lon'       => $this->home['lon'],
-                    'radius_km' => $this->home['radius_km'],
-                ];
-            }
-        };
+        $homeLocator = new FixedHomeLocator($home);
 
         $daySummaryBuilder = new class implements DaySummaryBuilderInterface {
             /**
@@ -250,28 +223,7 @@ final class VacationClusterStrategyTest extends TestCase
             'timezone_offset' => null,
         ];
 
-        $homeLocator = new class($home) implements HomeLocatorInterface {
-            /**
-             * @param array{lat: float, lon: float, radius_km: float, country: string|null, timezone_offset: int|null} $home
-             */
-            public function __construct(private array $home)
-            {
-            }
-
-            public function determineHome(array $items): array
-            {
-                return $this->home;
-            }
-
-            public function getConfiguredHome(): array
-            {
-                return [
-                    'lat'       => $this->home['lat'],
-                    'lon'       => $this->home['lon'],
-                    'radius_km' => $this->home['radius_km'],
-                ];
-            }
-        };
+        $homeLocator = new FixedHomeLocator($home);
 
         $daySummaryBuilder = new class implements DaySummaryBuilderInterface {
             public function buildDaySummaries(array $items, array $home): array
@@ -460,28 +412,7 @@ final class VacationClusterStrategyTest extends TestCase
             ),
         ];
 
-        $homeLocator = new class($home) implements HomeLocatorInterface {
-            /**
-             * @param array{lat:float,lon:float,radius_km:float,country:string|null,timezone_offset:int|null} $home
-             */
-            public function __construct(private array $home)
-            {
-            }
-
-            public function determineHome(array $items): array
-            {
-                return $this->home;
-            }
-
-            public function getConfiguredHome(): array
-            {
-                return [
-                    'lat'       => $this->home['lat'],
-                    'lon'       => $this->home['lon'],
-                    'radius_km' => $this->home['radius_km'],
-                ];
-            }
-        };
+        $homeLocator = new FixedHomeLocator($home);
 
         $daySummaryBuilder = new FixedDaySummaryBuilder($days);
 
@@ -586,24 +517,18 @@ final class VacationClusterStrategyTest extends TestCase
         $id        = 1000;
         $startHome = new DateTimeImmutable('2024-05-20 09:00:00', new DateTimeZone('UTC'));
 
-        for ($i = 0; $i < 8; ++$i) {
-            $day = $startHome->add(new DateInterval('P' . $i . 'D'));
-
-            for ($sample = 0; $sample < 3; ++$sample) {
-                $timestamp = $day->setTime(9 + ($sample * 3), 0, 0);
-                $items[]   = $this->makeMediaFixture(
-                    ++$id,
-                    sprintf('home-day-%d-%d.jpg', $i, $sample),
-                    $timestamp->format('Y-m-d H:i:s'),
-                    $homeLocation->getLat() + (($i + $sample) * 0.0003),
-                    $homeLocation->getLon() + (($i + $sample) * 0.0003),
-                    $homeLocation,
-                    static function (Media $media): void {
-                        $media->setTimezoneOffsetMin(60);
-                    }
-                );
-            }
-        }
+        $homePhotos = $this->homePhotoDays(
+            lastId: $id,
+            start: $startHome,
+            location: $homeLocation,
+            days: 8,
+            filenamePrefix: 'home-day',
+            coordinateStep: 0.0003,
+            timezoneOffset: 60,
+            stringifyTimestamp: true,
+        );
+        $items = [...$items, ...$homePhotos];
+        $id += count($homePhotos);
 
         $tracks = [
             [
@@ -922,66 +847,7 @@ final class VacationClusterStrategyTest extends TestCase
             minItemsPerDay: 2,
         );
 
-        $home = [
-            'lat'             => 52.5200,
-            'lon'             => 13.4050,
-            'radius_km'       => 12.0,
-            'country'         => 'de',
-            'timezone_offset' => 60,
-        ];
-
-        $newYork = $this->makeLocation(
-            'nyc',
-            'New York, USA',
-            40.7128,
-            -74.0060,
-            city: 'New York',
-            country: 'United States',
-        );
-
-        $tokyo = $this->makeLocation(
-            'tokyo',
-            'Tokyo, Japan',
-            35.6762,
-            139.6503,
-            city: 'Tokyo',
-            country: 'Japan',
-        );
-
-        $items = [];
-
-        $items[] = $this->makeMediaFixture(
-            5000,
-            'nyc-evening.jpg',
-            new DateTimeImmutable('2024-02-10 23:30:00', new DateTimeZone('America/New_York')),
-            $newYork->getLat(),
-            $newYork->getLon(),
-            $newYork,
-            static function (Media $media): void {
-                $media->setTimezoneOffsetMin(-300);
-            },
-        );
-
-        $items[] = $this->makeMediaFixture(
-            5001,
-            'nyc-midnight.jpg',
-            new DateTimeImmutable('2024-02-11 00:15:00', new DateTimeZone('America/New_York')),
-            $newYork->getLat(),
-            $newYork->getLon(),
-            $newYork,
-            static function (Media $media): void {
-                $media->setTimezoneOffsetMin(-300);
-            },
-        );
-
-        $items[] = $this->makeMediaFixture(
-            5002,
-            'tokyo-morning.jpg',
-            new DateTimeImmutable('2024-02-15 09:05:00', new DateTimeZone('Asia/Tokyo')),
-            $tokyo->getLat(),
-            $tokyo->getLon(),
-            $tokyo,
-        );
+        [$items, $home] = $this->localTimezonePhotoFixtures();
 
         $reflection = new ReflectionClass($strategy);
         $property   = $reflection->getProperty('daySummaryBuilder');
@@ -991,19 +857,7 @@ final class VacationClusterStrategyTest extends TestCase
         /** @var array<string, array{localTimezoneIdentifier:string,localTimezoneOffset:int|null,photoCount:int}> $days */
         $days = $builder->buildDaySummaries($items, $home);
 
-        self::assertArrayHasKey('2024-02-10', $days);
-        self::assertArrayHasKey('2024-02-11', $days);
-        self::assertArrayHasKey('2024-02-15', $days);
-
-        self::assertSame('-05:00', $days['2024-02-10']['localTimezoneIdentifier']);
-        self::assertSame(-300, $days['2024-02-10']['localTimezoneOffset']);
-        self::assertSame(1, $days['2024-02-10']['photoCount']);
-
-        self::assertSame('-05:00', $days['2024-02-11']['localTimezoneIdentifier']);
-        self::assertSame(-300, $days['2024-02-11']['localTimezoneOffset']);
-
-        self::assertSame('Asia/Tokyo', $days['2024-02-15']['localTimezoneIdentifier']);
-        self::assertSame(540, $days['2024-02-15']['localTimezoneOffset']);
+        $this->assertLocalTimezonePhotoGrouping($days);
     }
 
     #[Test]
@@ -1048,24 +902,18 @@ final class VacationClusterStrategyTest extends TestCase
         $id            = 2000;
         $homeSeedStart = new DateTimeImmutable('2024-07-04 09:00:00', new DateTimeZone('UTC'));
 
-        for ($i = 0; $i < 2; ++$i) {
-            $day = $homeSeedStart->add(new DateInterval('P' . $i . 'D'));
-
-            for ($sample = 0; $sample < 3; ++$sample) {
-                $timestamp = $day->setTime(9 + ($sample * 3), 0, 0);
-                $items[]   = $this->makeMediaFixture(
-                    ++$id,
-                    sprintf('weekend-home-%d-%d.jpg', $i, $sample),
-                    $timestamp->format('Y-m-d H:i:s'),
-                    $homeLocation->getLat() + (($i + $sample) * 0.0004),
-                    $homeLocation->getLon() + (($i + $sample) * 0.0004),
-                    $homeLocation,
-                    static function (Media $media): void {
-                        $media->setTimezoneOffsetMin(120);
-                    }
-                );
-            }
-        }
+        $homePhotos = $this->homePhotoDays(
+            lastId: $id,
+            start: $homeSeedStart,
+            location: $homeLocation,
+            days: 2,
+            filenamePrefix: 'weekend-home',
+            coordinateStep: 0.0004,
+            timezoneOffset: 120,
+            stringifyTimestamp: true,
+        );
+        $items = [...$items, ...$homePhotos];
+        $id += count($homePhotos);
 
         $weekendStart = new DateTimeImmutable('2024-07-06 09:00:00', new DateTimeZone('UTC'));
 
@@ -1166,24 +1014,18 @@ final class VacationClusterStrategyTest extends TestCase
         $id            = 4000;
         $homeSeedStart = new DateTimeImmutable('2024-12-20 09:00:00', new DateTimeZone('UTC'));
 
-        for ($i = 0; $i < 3; ++$i) {
-            $day = $homeSeedStart->add(new DateInterval('P' . $i . 'D'));
-
-            for ($sample = 0; $sample < 3; ++$sample) {
-                $timestamp = $day->setTime(9 + ($sample * 3), 0, 0);
-                $items[]   = $this->makeMediaFixture(
-                    ++$id,
-                    sprintf('holiday-home-%d-%d.jpg', $i, $sample),
-                    $timestamp->format('Y-m-d H:i:s'),
-                    $homeLocation->getLat() + (($i + $sample) * 0.0004),
-                    $homeLocation->getLon() + (($i + $sample) * 0.0004),
-                    $homeLocation,
-                    static function (Media $media): void {
-                        $media->setTimezoneOffsetMin(60);
-                    }
-                );
-            }
-        }
+        $homePhotos = $this->homePhotoDays(
+            lastId: $id,
+            start: $homeSeedStart,
+            location: $homeLocation,
+            days: 3,
+            filenamePrefix: 'holiday-home',
+            coordinateStep: 0.0004,
+            timezoneOffset: 60,
+            stringifyTimestamp: true,
+        );
+        $items = [...$items, ...$homePhotos];
+        $id += count($homePhotos);
 
         $tripStart = new DateTimeImmutable('2024-12-23 09:00:00', new DateTimeZone('UTC'));
 
@@ -1297,24 +1139,18 @@ final class VacationClusterStrategyTest extends TestCase
         $id            = 5000;
         $homeSeedStart = new DateTimeImmutable('2024-07-01 09:00:00', new DateTimeZone('UTC'));
 
-        for ($i = 0; $i < 5; ++$i) {
-            $day = $homeSeedStart->add(new DateInterval('P' . $i . 'D'));
-
-            for ($sample = 0; $sample < 3; ++$sample) {
-                $timestamp = $day->setTime(9 + ($sample * 3), 0, 0);
-                $items[]   = $this->makeMediaFixture(
-                    ++$id,
-                    sprintf('home-before-%d-%d.jpg', $i, $sample),
-                    $timestamp,
-                    $homeLocation->getLat() + (($i + $sample) * 0.0003),
-                    $homeLocation->getLon() + (($i + $sample) * 0.0003),
-                    $homeLocation,
-                    static function (Media $media): void {
-                        $media->setTimezoneOffsetMin(60);
-                    }
-                );
-            }
-        }
+        $homePhotos = $this->homePhotoDays(
+            lastId: $id,
+            start: $homeSeedStart,
+            location: $homeLocation,
+            days: 5,
+            filenamePrefix: 'home-before',
+            coordinateStep: 0.0003,
+            timezoneOffset: 60,
+            stringifyTimestamp: false,
+        );
+        $items = [...$items, ...$homePhotos];
+        $id += count($homePhotos);
 
         $tripStart = new DateTimeImmutable('2024-07-10 09:00:00', new DateTimeZone('UTC'));
 
@@ -1369,24 +1205,18 @@ final class VacationClusterStrategyTest extends TestCase
 
         $homeReturn = new DateTimeImmutable('2024-07-13 09:00:00', new DateTimeZone('UTC'));
 
-        for ($i = 0; $i < 3; ++$i) {
-            $day = $homeReturn->add(new DateInterval('P' . $i . 'D'));
-
-            for ($sample = 0; $sample < 3; ++$sample) {
-                $timestamp = $day->setTime(9 + ($sample * 3), 0, 0);
-                $items[]   = $this->makeMediaFixture(
-                    ++$id,
-                    sprintf('home-after-%d-%d.jpg', $i, $sample),
-                    $timestamp,
-                    $homeLocation->getLat() + (($i + $sample) * 0.0003),
-                    $homeLocation->getLon() + (($i + $sample) * 0.0003),
-                    $homeLocation,
-                    static function (Media $media): void {
-                        $media->setTimezoneOffsetMin(60);
-                    }
-                );
-            }
-        }
+        $homePhotos = $this->homePhotoDays(
+            lastId: $id,
+            start: $homeReturn,
+            location: $homeLocation,
+            days: 3,
+            filenamePrefix: 'home-after',
+            coordinateStep: 0.0003,
+            timezoneOffset: 60,
+            stringifyTimestamp: false,
+        );
+        $items = [...$items, ...$homePhotos];
+        $id += count($homePhotos);
 
         $clusters = $strategy->draft($items, Context::fromScope($items));
 
@@ -1441,24 +1271,18 @@ final class VacationClusterStrategyTest extends TestCase
         $id            = 6000;
         $homeSeedStart = new DateTimeImmutable('2024-06-01 09:00:00', new DateTimeZone('UTC'));
 
-        for ($i = 0; $i < 4; ++$i) {
-            $day = $homeSeedStart->add(new DateInterval('P' . $i . 'D'));
-
-            for ($sample = 0; $sample < 3; ++$sample) {
-                $timestamp = $day->setTime(9 + ($sample * 3), 0, 0);
-                $items[]   = $this->makeMediaFixture(
-                    ++$id,
-                    sprintf('home-seed-%d-%d.jpg', $i, $sample),
-                    $timestamp,
-                    $homeLocation->getLat() + (($i + $sample) * 0.0003),
-                    $homeLocation->getLon() + (($i + $sample) * 0.0003),
-                    $homeLocation,
-                    static function (Media $media): void {
-                        $media->setTimezoneOffsetMin(60);
-                    }
-                );
-            }
-        }
+        $homePhotos = $this->homePhotoDays(
+            lastId: $id,
+            start: $homeSeedStart,
+            location: $homeLocation,
+            days: 4,
+            filenamePrefix: 'home-seed',
+            coordinateStep: 0.0003,
+            timezoneOffset: 60,
+            stringifyTimestamp: false,
+        );
+        $items = [...$items, ...$homePhotos];
+        $id += count($homePhotos);
 
         $tripStart      = new DateTimeImmutable('2024-06-10 08:00:00', new DateTimeZone('UTC'));
         $sparsePhotoIds = [];
@@ -1596,24 +1420,18 @@ final class VacationClusterStrategyTest extends TestCase
         $id            = 9000;
         $homeSeedStart = new DateTimeImmutable('2024-04-10 09:00:00', new DateTimeZone('UTC'));
 
-        for ($i = 0; $i < 3; ++$i) {
-            $day = $homeSeedStart->add(new DateInterval('P' . $i . 'D'));
-
-            for ($sample = 0; $sample < 3; ++$sample) {
-                $timestamp = $day->setTime(9 + ($sample * 3), 0, 0);
-                $items[]   = $this->makeMediaFixture(
-                    ++$id,
-                    sprintf('home-pre-%d-%d.jpg', $i, $sample),
-                    $timestamp->format('Y-m-d H:i:s'),
-                    $homeLocation->getLat() + (($i + $sample) * 0.0003),
-                    $homeLocation->getLon() + (($i + $sample) * 0.0003),
-                    $homeLocation,
-                    static function (Media $media): void {
-                        $media->setTimezoneOffsetMin(120);
-                    }
-                );
-            }
-        }
+        $homePhotos = $this->homePhotoDays(
+            lastId: $id,
+            start: $homeSeedStart,
+            location: $homeLocation,
+            days: 3,
+            filenamePrefix: 'home-pre',
+            coordinateStep: 0.0003,
+            timezoneOffset: 120,
+            stringifyTimestamp: true,
+        );
+        $items = [...$items, ...$homePhotos];
+        $id += count($homePhotos);
 
         $dayClusters = [
             [
@@ -1746,24 +1564,18 @@ final class VacationClusterStrategyTest extends TestCase
 
         $homeBaseline = new DateTimeImmutable('2024-03-24 09:00:00', new DateTimeZone('Europe/Berlin'));
 
-        for ($i = 0; $i < 3; ++$i) {
-            $day = $homeBaseline->add(new DateInterval('P' . $i . 'D'));
-
-            for ($sample = 0; $sample < 3; ++$sample) {
-                $timestamp = $day->setTime(9 + ($sample * 3), 0, 0);
-                $items[]   = $this->makeMediaFixture(
-                    ++$id,
-                    sprintf('home-before-%d-%d.jpg', $i, $sample),
-                    $timestamp,
-                    $homeLocation->getLat() + (($i + $sample) * 0.0003),
-                    $homeLocation->getLon() + (($i + $sample) * 0.0003),
-                    $homeLocation,
-                    static function (Media $media): void {
-                        $media->setTimezoneOffsetMin(60);
-                    }
-                );
-            }
-        }
+        $homePhotos = $this->homePhotoDays(
+            lastId: $id,
+            start: $homeBaseline,
+            location: $homeLocation,
+            days: 3,
+            filenamePrefix: 'home-before',
+            coordinateStep: 0.0003,
+            timezoneOffset: 60,
+            stringifyTimestamp: false,
+        );
+        $items = [...$items, ...$homePhotos];
+        $id += count($homePhotos);
 
         $tripStart   = new DateTimeImmutable('2024-03-30 09:00:00', new DateTimeZone('Europe/Berlin'));
         $lastNightId = null;
@@ -1804,24 +1616,18 @@ final class VacationClusterStrategyTest extends TestCase
 
         $returnBaseline = new DateTimeImmutable('2024-04-04 09:00:00', new DateTimeZone('Europe/Berlin'));
 
-        for ($i = 0; $i < 2; ++$i) {
-            $day = $returnBaseline->add(new DateInterval('P' . $i . 'D'));
-
-            for ($sample = 0; $sample < 3; ++$sample) {
-                $timestamp = $day->setTime(9 + ($sample * 3), 0, 0);
-                $items[]   = $this->makeMediaFixture(
-                    ++$id,
-                    sprintf('home-after-%d-%d.jpg', $i, $sample),
-                    $timestamp,
-                    $homeLocation->getLat() + (($i + $sample) * 0.0003),
-                    $homeLocation->getLon() + (($i + $sample) * 0.0003),
-                    $homeLocation,
-                    static function (Media $media): void {
-                        $media->setTimezoneOffsetMin(120);
-                    }
-                );
-            }
-        }
+        $homePhotos = $this->homePhotoDays(
+            lastId: $id,
+            start: $returnBaseline,
+            location: $homeLocation,
+            days: 2,
+            filenamePrefix: 'home-after',
+            coordinateStep: 0.0003,
+            timezoneOffset: 120,
+            stringifyTimestamp: false,
+        );
+        $items = [...$items, ...$homePhotos];
+        $id += count($homePhotos);
 
         $clusters = $strategy->draft($items, Context::fromScope($items));
 
@@ -1948,6 +1754,45 @@ final class VacationClusterStrategyTest extends TestCase
         self::assertSame([], $strategy->draft($items, Context::fromScope($items)));
     }
 
+    /**
+     * Three daily home photos provide a location baseline before or after a trip.
+     *
+     * @return list<Media>
+     */
+    private function homePhotoDays(
+        int $lastId,
+        DateTimeImmutable $start,
+        Location $location,
+        int $days,
+        string $filenamePrefix,
+        float $coordinateStep,
+        int $timezoneOffset,
+        bool $stringifyTimestamp,
+    ): array {
+        $photos = [];
+
+        for ($i = 0; $i < $days; ++$i) {
+            $day = $start->add(new DateInterval('P' . $i . 'D'));
+
+            for ($sample = 0; $sample < 3; ++$sample) {
+                $timestamp = $day->setTime(9 + ($sample * 3), 0, 0);
+                $photos[]  = $this->makeMediaFixture(
+                    ++$lastId,
+                    sprintf('%s-%d-%d.jpg', $filenamePrefix, $i, $sample),
+                    $stringifyTimestamp ? $timestamp->format('Y-m-d H:i:s') : $timestamp,
+                    $location->getLat() + (($i + $sample) * $coordinateStep),
+                    $location->getLon() + (($i + $sample) * $coordinateStep),
+                    $location,
+                    static function (Media $media) use ($timezoneOffset): void {
+                        $media->setTimezoneOffsetMin($timezoneOffset);
+                    }
+                );
+            }
+        }
+
+        return $photos;
+    }
+
     private function makeStrategy(
         LocationHelper $locationHelper,
         ?HolidayResolverInterface $holidayResolver = null,
@@ -1971,13 +1816,7 @@ final class VacationClusterStrategyTest extends TestCase
             homeRadiusKm: $homeRadiusKm,
         );
 
-        $timezoneResolver = new TimezoneResolver($timezone);
-        $dayBuilder       = new DefaultDaySummaryBuilder([
-            new InitializationStage($timezoneResolver, new PoiClassifier(), $timezone),
-            new GpsMetricsStage(new GeoDbscanHelper(), new StaypointDetector(), $gpsOutlierRadiusKm, $gpsOutlierMinSamples, $minItemsPerDay),
-            new DensityStage(),
-            new AwayFlagStage($timezoneResolver, new BaseLocationResolver()),
-        ]);
+        $dayBuilder = VacationDaySummaryBuilderFixture::create($timezone, $gpsOutlierRadiusKm, $gpsOutlierMinSamples, $minItemsPerDay);
 
         $transportExtender = new TransportDayExtender();
         $runDetector       = new RunDetector(

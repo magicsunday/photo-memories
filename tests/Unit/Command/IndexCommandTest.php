@@ -16,53 +16,30 @@ use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Indexing\MediaFileLocatorInterface;
 use MagicSunday\Memories\Service\Indexing\MediaIngestionPipelineInterface;
 use MagicSunday\Memories\Service\Metadata\MetadataQaReportCollector;
+use MagicSunday\Memories\Test\Support\ExpectsNoMediaIngestion;
+use MagicSunday\Memories\Test\Support\ManagesTestDirectories;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use RuntimeException;
-use SplFileInfo;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
 use function file_put_contents;
-use function is_dir;
-use function mkdir;
-use function rmdir;
 use function sys_get_temp_dir;
-use function uniqid;
-use function unlink;
 
 #[CoversClass(IndexCommand::class)]
 final class IndexCommandTest extends TestCase
 {
-    /**
-     * @var list<string>
-     */
-    private array $tempDirs = [];
+    use ExpectsNoMediaIngestion;
 
-    protected function tearDown(): void
-    {
-        foreach ($this->tempDirs as $dir) {
-            $this->removeDirectory($dir);
-        }
-
-        $this->tempDirs = [];
-
-        parent::tearDown();
-    }
+    use ManagesTestDirectories;
 
     #[Test]
     public function executeFailsWhenPathIsMissing(): void
     {
-        $locator = $this->createMock(MediaFileLocatorInterface::class);
-        $locator->expects(self::never())->method('locate');
-
-        $pipeline = $this->createMock(MediaIngestionPipelineInterface::class);
-        $pipeline->expects(self::never())->method('process');
-        $pipeline->expects(self::never())->method('finalize');
+        [$locator, $pipeline] = $this->expectNoMediaIngestion();
 
         $qaCollector = new MetadataQaReportCollector();
         $command     = new IndexCommand($locator, $pipeline, $qaCollector, sys_get_temp_dir());
@@ -79,7 +56,7 @@ final class IndexCommandTest extends TestCase
     #[Test]
     public function executeDelegatesToLocatorAndPipeline(): void
     {
-        $baseDir = $this->createTempDir();
+        $baseDir = $this->createTempDir('memories-command');
         $fileOne = $baseDir . '/one.jpg';
         $fileTwo = $baseDir . '/two.jpg';
         file_put_contents($fileOne, 'one');
@@ -134,42 +111,5 @@ final class IndexCommandTest extends TestCase
 
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString('Insgesamt verarbeitete Dateien: 1', $tester->getDisplay());
-    }
-
-    private function createTempDir(): string
-    {
-        $dir = sys_get_temp_dir() . '/memories-command-' . uniqid('', true);
-
-        if (!is_dir($dir) && !mkdir($dir) && !is_dir($dir)) {
-            throw new RuntimeException('Unable to create temporary directory: ' . $dir);
-        }
-
-        $this->tempDirs[] = $dir;
-
-        return $dir;
-    }
-
-    private function removeDirectory(string $dir): void
-    {
-        if (!is_dir($dir)) {
-            return;
-        }
-
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
-
-        foreach ($iterator as $fileInfo) {
-            if ($fileInfo instanceof SplFileInfo && $fileInfo->isDir()) {
-                rmdir($fileInfo->getPathname());
-
-                continue;
-            }
-
-            unlink($fileInfo->getPathname());
-        }
-
-        rmdir($dir);
     }
 }

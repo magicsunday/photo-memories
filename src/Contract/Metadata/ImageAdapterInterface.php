@@ -21,6 +21,18 @@ interface ImageAdapterInterface
     public function getHeight(): int;
 
     /**
+     * Samples resized RGB pixels in row-major order, with channels in [0..255].
+     *
+     * @return array<int, array<int, array{0: float, 1: float, 2: float}>>
+     */
+    public function sampleRgb(int $w, int $h): array;
+
+    /**
+     * Whether this backend owns EXIF orientation, so callers must not apply it again.
+     */
+    public function handlesExifOrientation(): bool;
+
+    /**
      * Luma in the range [0..255].
      */
     public function getLuma(int $x, int $y): float;

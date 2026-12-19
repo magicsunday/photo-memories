@@ -14,37 +14,29 @@ namespace MagicSunday\Memories\Clusterer;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterLocationMetadataTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\LocalTimeHelper;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterDraftEnrichmentTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
+use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
+use MagicSunday\Memories\Clusterer\Service\LocalTimeHelper;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Clusterer\PoiDraftParams;
 use MagicSunday\Memories\Utility\LocationHelper;
 use MagicSunday\Memories\Utility\MediaMath;
 
 use function array_any;
 use function array_values;
 use function assert;
-use function count;
-use function is_array;
 use function is_string;
 use function str_contains;
 use function strtolower;
-use function usort;
 
 /**
  * Clusters evening/night sessions (20:00–04:00 local time) with time gap and spatial compactness.
  */
 final readonly class NightlifeEventClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use ContextualClusterBridgeTrait;
-    use MediaFilterTrait;
-    use ClusterBuildHelperTrait;
-    use ClusterLocationMetadataTrait;
-    use ProgressAwareClusterTrait;
+    use DefaultClusterProgressTrait;
+    use ClusterDraftEnrichmentTrait;
 
     private ClusterQualityAggregator $qualityAggregator;
 
@@ -94,77 +86,21 @@ final readonly class NightlifeEventClusterStrategy implements ClusterStrategyInt
             }
         );
 
-        if (count($night) < $this->minItemsPerRun) {
-            return [];
-        }
-
-        usort($night, static fn (Media $a, Media $b): int => $a->getTakenAt() <=> $b->getTakenAt());
-
-        /** @var list<list<Media>> $runs */
-        $runs = [];
-        /** @var list<Media> $buf */
-        $buf    = [];
-        $lastTs = null;
-
-        foreach ($night as $m) {
-            $takenAt = $m->getTakenAt();
-
-            if (!$takenAt instanceof DateTimeImmutable) {
-                continue;
-            }
-
-            $ts = $takenAt->getTimestamp();
-
-            if ($lastTs !== null && ($ts - $lastTs) > $this->timeGapSeconds) {
-                $runs[] = $buf;
-                $buf    = [];
-            }
-
-            $buf[]  = $m;
-            $lastTs = $ts;
-        }
-
-        $runs[] = $buf;
-
-        $eligibleRuns = $this->filterListsByMinItems($runs, $this->minItemsPerRun);
+        $eligibleRuns = $this->groupTimestampedRuns($night, $this->timeGapSeconds, $this->minItemsPerRun);
 
         /** @var list<ClusterDraft> $out */
         $out = [];
 
         foreach ($eligibleRuns as $run) {
-            $gps      = $this->filterGpsItems($run);
-            $centroid = $gps !== []
-                ? MediaMath::centroid($gps)
-                : ['lat' => 0.0, 'lon' => 0.0];
+            $centroid = $this->compactGpsCentroid($this->filterGpsItems($run), $this->radiusMeters);
 
-            $ok = true;
-
-            foreach ($gps as $m) {
-                $lat = $m->getGpsLat();
-                $lon = $m->getGpsLon();
-                assert($lat !== null && $lon !== null);
-
-                $dist = MediaMath::haversineDistanceInMeters(
-                    $centroid['lat'],
-                    $centroid['lon'],
-                    $lat,
-                    $lon
-                );
-
-                if ($dist > $this->radiusMeters) {
-                    $ok = false;
-
-                    break;
-                }
-            }
-
-            if (!$ok) {
+            if ($centroid === null) {
                 continue;
             }
 
             $time      = MediaMath::timeRange($run);
             $hasNight  = $this->hasNightDaypart($run);
-            $sceneTags = $this->collectSceneTags($run);
+            $sceneTags = $this->collectSceneTagsMatchingKeywords($run, ['night', 'club', 'party', 'concert', 'festival', 'bar', 'pub', 'dj', 'dance']);
             $poi       = $this->resolveNightlifePoi($run);
 
             if ($hasNight === false && $sceneTags === [] && $poi === null) {
@@ -186,21 +122,7 @@ final readonly class NightlifeEventClusterStrategy implements ClusterStrategyInt
                 $params['scene_tags'] = $this->mergeSceneTagEntries([], $sceneTags);
             }
 
-            if ($poi !== null) {
-                $params['poi_label'] = $poi['label'];
-
-                if ($poi['categoryKey'] !== null) {
-                    $params['poi_category_key'] = $poi['categoryKey'];
-                }
-
-                if ($poi['categoryValue'] !== null) {
-                    $params['poi_category_value'] = $poi['categoryValue'];
-                }
-
-                if ($poi['tags'] !== []) {
-                    $params['poi_tags'] = $poi['tags'];
-                }
-            }
+            $params = PoiDraftParams::append($params, $poi);
 
             $tagMetadata = $this->collectDominantTags($run);
 
@@ -246,43 +168,6 @@ final readonly class NightlifeEventClusterStrategy implements ClusterStrategyInt
                 return strtolower($daypart) === 'night';
             }
         );
-    }
-
-    /**
-     * @param list<Media> $run
-     *
-     * @return list<array{label: string, score: float}>
-     */
-    private function collectSceneTags(array $run): array
-    {
-        $keywords  = ['night', 'club', 'party', 'concert', 'festival', 'bar', 'pub', 'dj', 'dance'];
-        $collected = [];
-
-        foreach ($run as $media) {
-            $tags = $media->getSceneTags();
-
-            if (!is_array($tags)) {
-                continue;
-            }
-
-            foreach ($tags as $tag) {
-                $label = $tag['label'];
-                $score = $tag['score'];
-
-                $normalized = strtolower($label);
-                $matches    = array_any($keywords, fn (string $keyword): bool => str_contains($normalized, $keyword));
-
-                if ($matches === false) {
-                    continue;
-                }
-
-                if (!isset($collected[$label]) || $collected[$label]['score'] < $score) {
-                    $collected[$label] = ['label' => $label, 'score' => $score];
-                }
-            }
-        }
-
-        return array_values($collected);
     }
 
     /**
@@ -381,21 +266,5 @@ final readonly class NightlifeEventClusterStrategy implements ClusterStrategyInt
         }
 
         return array_values($normalized);
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

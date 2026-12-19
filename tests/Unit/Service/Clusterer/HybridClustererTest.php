@@ -15,17 +15,17 @@ use Doctrine\ORM\EntityManagerInterface;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Clusterer\Context;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\ContextualClusterBridgeTrait;
+use MagicSunday\Memories\Clusterer\Service\ProgressAwareClusterTrait;
 use MagicSunday\Memories\Contract\Clusterer\ProgressHandleInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Clusterer\HybridClusterer;
 use MagicSunday\Memories\Service\Clusterer\Scoring\CompositeClusterScorer;
 use MagicSunday\Memories\Service\Clusterer\TitleGeneratorInterface;
+use MagicSunday\Memories\Test\Support\Fixtures\RecordingProgressHandle;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use RuntimeException;
 
 #[CoversClass(HybridClusterer::class)]
 final class HybridClustererTest extends TestCase
@@ -81,50 +81,7 @@ final class HybridClustererTest extends TestCase
             null,
             null,
             function (string $strategy, int $index, int $total) use (&$handles): ProgressHandleInterface {
-                $handle = new class implements ProgressHandleInterface {
-                    /** @var list<array{0: string, 1?: mixed}> */
-                    public array $events = [];
-
-                    public function advance(int $step = 1): void
-                    {
-                        $this->events[] = ['advance', $step];
-                    }
-
-                    public function setPhase(?string $message): void
-                    {
-                        $this->events[] = ['phase', $message];
-                    }
-
-                    public function setDetail(?string $message): void
-                    {
-                        $this->events[] = ['detail', $message];
-                    }
-
-                    public function setRate(?string $message): void
-                    {
-                        $this->events[] = ['rate', $message];
-                    }
-
-                    public function setProgress(int $current): void
-                    {
-                        $this->events[] = ['progress', $current];
-                    }
-
-                    public function setMax(int $max): void
-                    {
-                        $this->events[] = ['max', $max];
-                    }
-
-                    public function createChildHandle(string $sectionTitle, string $headline, int $max): ProgressHandleInterface
-                    {
-                        throw new RuntimeException('Child handle not expected in test');
-                    }
-
-                    public function finish(): void
-                    {
-                        $this->events[] = ['finish'];
-                    }
-                };
+                $handle = new RecordingProgressHandle();
 
                 $handles[] = $handle;
 
@@ -210,50 +167,7 @@ final class HybridClustererTest extends TestCase
             null,
             null,
             static function () use (&$handles): ProgressHandleInterface {
-                $handle = new class implements ProgressHandleInterface {
-                    /** @var list<array{0: string, 1?: mixed}> */
-                    public array $events = [];
-
-                    public function advance(int $step = 1): void
-                    {
-                        $this->events[] = ['advance', $step];
-                    }
-
-                    public function setPhase(?string $message): void
-                    {
-                        $this->events[] = ['phase', $message];
-                    }
-
-                    public function setDetail(?string $message): void
-                    {
-                        $this->events[] = ['detail', $message];
-                    }
-
-                    public function setRate(?string $message): void
-                    {
-                        $this->events[] = ['rate', $message];
-                    }
-
-                    public function setProgress(int $current): void
-                    {
-                        $this->events[] = ['progress', $current];
-                    }
-
-                    public function setMax(int $max): void
-                    {
-                        $this->events[] = ['max', $max];
-                    }
-
-                    public function createChildHandle(string $sectionTitle, string $headline, int $max): ProgressHandleInterface
-                    {
-                        throw new RuntimeException('Child handle not expected in test');
-                    }
-
-                    public function finish(): void
-                    {
-                        $this->events[] = ['finish'];
-                    }
-                };
+                $handle = new RecordingProgressHandle();
 
                 $handles[] = $handle;
 

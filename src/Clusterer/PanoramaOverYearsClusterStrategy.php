@@ -14,9 +14,8 @@ namespace MagicSunday\Memories\Clusterer;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
+use MagicSunday\Memories\Clusterer\Service\PanoramaCandidateTrait;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Utility\MediaMath;
 
@@ -31,9 +30,8 @@ use function usort;
  */
 final readonly class PanoramaOverYearsClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use ContextualClusterBridgeTrait;
-    use MediaFilterTrait;
-    use ProgressAwareClusterTrait;
+    use DefaultClusterProgressTrait;
+    use PanoramaCandidateTrait;
 
     public function __construct(
         private float $minAspect = 2.4,
@@ -74,31 +72,7 @@ final readonly class PanoramaOverYearsClusterStrategy implements ClusterStrategy
         /** @var array<int, list<Media>> $byYear */
         $byYear = [];
 
-        $panoramaItems = $this->filterTimestampedItemsBy(
-            $items,
-            function (Media $m): bool {
-                $flag = $m->isPanorama();
-
-                if ($flag === true) {
-                    return true;
-                }
-
-                if ($flag === false) {
-                    return false;
-                }
-
-                $w = $m->getWidth();
-                $h = $m->getHeight();
-
-                if ($w === null || $h === null || $w <= 0 || $h <= 0 || $w <= $h) {
-                    return false;
-                }
-
-                $ratio = (float) $w / (float) $h;
-
-                return $ratio >= $this->minAspect;
-            }
-        );
+        $panoramaItems = $this->filterPanoramaCandidates($items, $this->minAspect);
 
         foreach ($panoramaItems as $m) {
             $t = $m->getTakenAt();
@@ -147,21 +121,5 @@ final readonly class PanoramaOverYearsClusterStrategy implements ClusterStrategy
                 members: array_map(static fn (Media $m): int => (int) $m->getId(), $picked)
             ),
         ];
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

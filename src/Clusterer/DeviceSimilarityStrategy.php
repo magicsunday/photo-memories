@@ -14,14 +14,11 @@ namespace MagicSunday\Memories\Clusterer;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterDeviceMetadataAggregator;
-use MagicSunday\Memories\Clusterer\Support\ClusterLocationMetadataTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterDraftEnrichmentTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
+use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Clusterer\ClusterDeviceMetadataAggregator;
 use MagicSunday\Memories\Utility\LocationHelper;
 
 use function assert;
@@ -31,11 +28,8 @@ use function assert;
  */
 final readonly class DeviceSimilarityStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use ContextualClusterBridgeTrait;
-    use ClusterBuildHelperTrait;
-    use ClusterLocationMetadataTrait;
-    use MediaFilterTrait;
-    use ProgressAwareClusterTrait;
+    use DefaultClusterProgressTrait;
+    use ClusterDraftEnrichmentTrait;
 
     private ClusterQualityAggregator $qualityAggregator;
 
@@ -174,21 +168,5 @@ final readonly class DeviceSimilarityStrategy implements ClusterStrategyInterfac
         }
 
         return $drafts;
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

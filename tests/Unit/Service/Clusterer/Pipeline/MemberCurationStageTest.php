@@ -21,6 +21,7 @@ use MagicSunday\Memories\Service\Clusterer\Selection\MemberSelectionResult;
 use MagicSunday\Memories\Service\Clusterer\Selection\SelectionPolicy;
 use MagicSunday\Memories\Service\Clusterer\Selection\SelectionPolicyProvider;
 use MagicSunday\Memories\Service\Clusterer\Selection\SelectionTelemetry;
+use MagicSunday\Memories\Test\Support\Fixtures\FixtureMemberMediaLookup;
 use MagicSunday\Memories\Test\TestCase;
 use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\RecordingMonitoringEmitter;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -172,40 +173,7 @@ final class MemberCurationStageTest extends TestCase
     #[Test]
     public function processKeepsRawMembersAndAnnotatesQuality(): void
     {
-        $mediaA = self::createConfiguredStub(Media::class, ['getId' => 1, 'isVideo' => false]);
-        $mediaB = self::createConfiguredStub(Media::class, ['getId' => 2, 'isVideo' => true]);
-        $mediaC = self::createConfiguredStub(Media::class, ['getId' => 3, 'isVideo' => false]);
-
-        $lookup = new readonly class([$mediaA, $mediaB, $mediaC]) implements MemberMediaLookupInterface {
-            /**
-             * @param list<Media> $media
-             */
-            public function __construct(private array $media)
-            {
-            }
-
-            /**
-             * @return list<Media>
-             */
-            public function findByIds(array $ids, bool $onlyVideos = false): array
-            {
-                $map = [];
-
-                foreach ($this->media as $item) {
-                    $map[(int) $item->getId()] = $item;
-                }
-
-                $result = [];
-
-                foreach ($ids as $id) {
-                    if (isset($map[$id])) {
-                        $result[] = $map[$id];
-                    }
-                }
-
-                return $result;
-            }
-        };
+        $lookup = $this->makeMixedMediaLookup();
 
         $selector = new class implements ClusterMemberSelectorInterface {
             public function select(string $algorithm, array $memberIds, ?MemberSelectionContext $context = null): MemberSelectionResult
@@ -295,40 +263,7 @@ final class MemberCurationStageTest extends TestCase
     #[Test]
     public function processEmitsMonitoringCountsAndPolicy(): void
     {
-        $mediaA = self::createConfiguredStub(Media::class, ['getId' => 1, 'isVideo' => false]);
-        $mediaB = self::createConfiguredStub(Media::class, ['getId' => 2, 'isVideo' => true]);
-        $mediaC = self::createConfiguredStub(Media::class, ['getId' => 3, 'isVideo' => false]);
-
-        $lookup = new readonly class([$mediaA, $mediaB, $mediaC]) implements MemberMediaLookupInterface {
-            /**
-             * @param list<Media> $media
-             */
-            public function __construct(private array $media)
-            {
-            }
-
-            /**
-             * @return list<Media>
-             */
-            public function findByIds(array $ids, bool $onlyVideos = false): array
-            {
-                $map = [];
-
-                foreach ($this->media as $item) {
-                    $map[(int) $item->getId()] = $item;
-                }
-
-                $result = [];
-
-                foreach ($ids as $id) {
-                    if (isset($map[$id])) {
-                        $result[] = $map[$id];
-                    }
-                }
-
-                return $result;
-            }
-        };
+        $lookup = $this->makeMixedMediaLookup();
 
         $profiles = [
             'default' => [
@@ -480,5 +415,14 @@ final class MemberCurationStageTest extends TestCase
             policyProvider: $policyProvider,
             selector: self::createStub(ClusterMemberSelectorInterface::class),
         );
+    }
+
+    private function makeMixedMediaLookup(): FixtureMemberMediaLookup
+    {
+        return new FixtureMemberMediaLookup([
+            self::createConfiguredStub(Media::class, ['getId' => 1, 'isVideo' => false]),
+            self::createConfiguredStub(Media::class, ['getId' => 2, 'isVideo' => true]),
+            self::createConfiguredStub(Media::class, ['getId' => 3, 'isVideo' => false]),
+        ]);
     }
 }

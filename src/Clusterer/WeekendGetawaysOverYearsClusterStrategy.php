@@ -16,10 +16,9 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
+use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
+use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
 use MagicSunday\Memories\Clusterer\Support\ConsecutiveDaysTrait;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Utility\CalendarFeatureHelper;
 use MagicSunday\Memories\Utility\LocationHelper;
@@ -56,10 +55,9 @@ use const SORT_STRING;
  */
 final readonly class WeekendGetawaysOverYearsClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use ContextualClusterBridgeTrait;
+    use DefaultClusterProgressTrait;
     use ConsecutiveDaysTrait;
     use MediaFilterTrait;
-    use ProgressAwareClusterTrait;
 
     private LocationHelper $locHelper;
 
@@ -752,21 +750,5 @@ final readonly class WeekendGetawaysOverYearsClusterStrategy implements ClusterS
         arsort($counts, SORT_NUMERIC);
 
         return array_key_first($counts);
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

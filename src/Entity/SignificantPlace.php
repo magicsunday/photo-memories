@@ -30,6 +30,8 @@ use MagicSunday\Memories\Entity\Enum\SignificantPlaceKind;
 #[ORM\HasLifecycleCallbacks]
 class SignificantPlace
 {
+    use RecordsModificationTime;
+
     #[ORM\Id]
     #[ORM\Column(type: Types::BIGINT)]
     #[ORM\GeneratedValue]
@@ -202,32 +204,5 @@ class SignificantPlace
     {
         $this->meta = $meta ?? [];
         $this->touch();
-    }
-
-    public function getCreatedAt(): DateTimeImmutable
-    {
-        return $this->createdAt;
-    }
-
-    public function getUpdatedAt(): DateTimeImmutable
-    {
-        return $this->updatedAt;
-    }
-
-    #[ORM\PrePersist]
-    public function onPrePersist(): void
-    {
-        $this->updatedAt = new DateTimeImmutable();
-    }
-
-    #[ORM\PreUpdate]
-    public function onPreUpdate(): void
-    {
-        $this->updatedAt = new DateTimeImmutable();
-    }
-
-    private function touch(): void
-    {
-        $this->updatedAt = new DateTimeImmutable();
     }
 }

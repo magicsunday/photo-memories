@@ -13,21 +13,19 @@ namespace MagicSunday\Memories\Command;
 
 use DateTimeImmutable;
 use InvalidArgumentException;
-use MagicSunday\Memories\Service\Clusterer\ClusterJobOptions;
-use MagicSunday\Memories\Service\Clusterer\ClusterJobResult;
+use MagicSunday\Memories\Contract\Clusterer\ClusterJobRunnerInterface;
+use MagicSunday\Memories\Contract\Feed\FeedExportServiceInterface;
+use MagicSunday\Memories\Enum\Feed\FeedExportStage;
+use MagicSunday\Memories\Model\Clusterer\ClusterJobOptions;
+use MagicSunday\Memories\Model\Clusterer\ClusterJobResult;
+use MagicSunday\Memories\Model\Feed\FeedExportRequest;
 use MagicSunday\Memories\Service\Clusterer\ConsoleProgressReporter;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterJobRunnerInterface;
 use MagicSunday\Memories\Service\Explainability\ClusterModelCardWriter;
-use MagicSunday\Memories\Service\Feed\Contract\FeedExportServiceInterface;
-use MagicSunday\Memories\Service\Feed\FeedExportRequest;
-use MagicSunday\Memories\Service\Feed\FeedExportStage;
 use MagicSunday\Memories\Service\Indexing\MediaFileLocatorInterface;
 use MagicSunday\Memories\Service\Indexing\MediaIngestionPipelineInterface;
-use MagicSunday\Memories\Service\Metadata\MetadataFeatureVersion;
 use MagicSunday\Memories\Service\Metadata\MetadataQaReportCollector;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -368,7 +366,7 @@ final class MemoriesCurateCommand extends Command
         $force = $strategy === self::REINDEX_FORCE;
 
         $this->qaReportCollector->reset();
-        $io->writeln(sprintf('Metadaten-Feature-Version: <info>%d</info>', MetadataFeatureVersion::CURRENT));
+        IndexingConsole::reportFeatureVersion($io);
         $io->writeln($force ? '<comment>Neuindexierung wird erzwungen.</comment>' : '<comment>Nur veraltete Einträge werden aktualisiert.</comment>');
 
         if ($dryRun) {
@@ -391,10 +389,7 @@ final class MemoriesCurateCommand extends Command
             return;
         }
 
-        $progress = new ProgressBar($output, $total);
-        $progress->setFormat('%current%/%max% [%bar%] %percent:3s%% | Dauer: %elapsed:6s% | Datei: %filename%');
-        $progress->setMessage('', 'filename');
-        $progress->start();
+        $progress = IndexingConsole::startProgress($output, $total);
 
         $processed = 0;
         $finalized = false;

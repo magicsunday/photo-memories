@@ -16,7 +16,6 @@ use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
 use MagicSunday\Memories\Contract\Indexing\MediaIngestionTelemetryInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
-use MagicSunday\Memories\Service\Indexing\Support\MediaIngestionTelemetryCollector;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\Console\Output\NullOutput;

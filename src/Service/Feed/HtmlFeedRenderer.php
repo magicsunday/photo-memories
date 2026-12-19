@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Feed;
 
 use DateTimeImmutable;
+use MagicSunday\Memories\Enum\Feed\FeedExportStage;
 
 use function htmlspecialchars;
 use function implode;

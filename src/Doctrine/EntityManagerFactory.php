@@ -63,6 +63,7 @@ final class EntityManagerFactory
         $isDevMode = true; // CLI tool; no HTTP request cycle, safe to enable metadata cache later
         $paths     = [__DIR__ . '/../Entity'];
         $config    = ORMSetup::createAttributeMetadataConfiguration($paths, $isDevMode);
+        $config->enableNativeLazyObjects(true);
 
         // Build DBAL connection and ORM EntityManager (ORM 3.x style)
         $connection = DriverManager::getConnection($dbParams);

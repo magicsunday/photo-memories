@@ -15,12 +15,12 @@ use DateTimeImmutable;
 use DateTimeZone;
 use MagicSunday\Memories\Clusterer\Context;
 use MagicSunday\Memories\Clusterer\DeviceSimilarityStrategy;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
 use MagicSunday\Memories\Entity\Enum\ContentKind;
 use MagicSunday\Memories\Entity\Location;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Clusterer\Quality\ImageQualityEstimatorInterface;
-use MagicSunday\Memories\Service\Clusterer\Quality\ImageQualityScore;
+use MagicSunday\Memories\Model\Clusterer\ImageQualityScore;
+use MagicSunday\Memories\Test\Support\Fixtures\FixedImageQualityEstimator;
 use MagicSunday\Memories\Test\TestCase;
 use MagicSunday\Memories\Utility\LocationHelper;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -86,7 +86,7 @@ final class DeviceSimilarityStrategyTest extends TestCase
         // The quality estimator reads pixels from the media file path, which does not exist for
         // these in-memory fixtures. Inject a stub returning a fixed high-quality score so the
         // aggregate values are derived deterministically from known per-metric inputs.
-        $aggregator = $this->fixedQualityAggregator(new ImageQualityScore(
+        $score = new ImageQualityScore(
             sharpness: 0.8,
             exposure: 0.7,
             contrast: 0.7,
@@ -94,7 +94,8 @@ final class DeviceSimilarityStrategyTest extends TestCase
             blockiness: 0.8,
             keyframeQuality: 0.8,
             clipping: 0.0,
-        ));
+        );
+        $aggregator = new ClusterQualityAggregator(estimator: new FixedImageQualityEstimator($score));
 
         $strategy = new DeviceSimilarityStrategy(
             LocationHelper::createDefault(),
@@ -254,27 +255,6 @@ final class DeviceSimilarityStrategyTest extends TestCase
         self::assertSame([601, 602], $membersByDevice[$aliceFirstBody]);
         self::assertSame([603, 604], $membersByDevice[$aliceSecondBody]);
         self::assertSame([605, 606], $membersByDevice[$bobBody]);
-    }
-
-    private function fixedQualityAggregator(ImageQualityScore $score): ClusterQualityAggregator
-    {
-        $estimator = new readonly class($score) implements ImageQualityEstimatorInterface {
-            public function __construct(private ImageQualityScore $score)
-            {
-            }
-
-            public function scoreStill(Media $media): ImageQualityScore
-            {
-                return $this->score;
-            }
-
-            public function scoreVideo(Media $media): ImageQualityScore
-            {
-                return $this->score;
-            }
-        };
-
-        return new ClusterQualityAggregator(estimator: $estimator);
     }
 
     private function createMedia(

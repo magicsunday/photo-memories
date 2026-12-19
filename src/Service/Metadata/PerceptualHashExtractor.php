@@ -12,34 +12,35 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata;
 
 use InvalidArgumentException;
+use MagicSunday\Memories\Contract\Metadata\ImageAdapterFactoryInterface;
 use MagicSunday\Memories\Contract\Metadata\ImageAdapterInterface;
+use MagicSunday\Memories\Contract\Metadata\VideoPosterFrameExtractorInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Support\GdImageToolsTrait;
-use MagicSunday\Memories\Service\Metadata\Support\ImagickImageAdapter;
-use MagicSunday\Memories\Service\Metadata\Support\VideoPosterFrameTrait;
+use MagicSunday\Memories\Support\ImageSampling;
+use MagicSunday\Memories\Support\MimeType;
 
 use function acos;
 use function array_fill;
 use function array_reverse;
 use function array_shift;
+use function bindec;
 use function ceil;
 use function cos;
 use function count;
+use function dechex;
 use function floor;
 use function hex2bin;
 use function is_file;
-use function is_string;
 use function max;
 use function min;
 use function sort;
 use function sprintf;
 use function sqrt;
 use function str_pad;
-use function str_starts_with;
+use function str_repeat;
 use function strlen;
 use function strtolower;
 use function substr;
-use function trim;
 use function unpack;
 
 use const SORT_NUMERIC;
@@ -52,20 +53,12 @@ use const SORT_NUMERIC;
  */
 final readonly class PerceptualHashExtractor implements SingleMetadataExtractorInterface
 {
-    use GdImageToolsTrait;
-    use VideoPosterFrameTrait;
-
-    private string $ffmpegBinary;
-
-    private string $ffprobeBinary;
-
     public function __construct(
+        private ImageAdapterFactoryInterface $imageAdapters,
+        private VideoPosterFrameExtractorInterface $posterFrames,
         private int $dctSampleSize = 32,
         private int $lowFreqSize = 16,
         private int $phashPrefixLength = 16,
-        string $ffmpegBinary = 'ffmpeg',
-        string $ffprobeBinary = 'ffprobe',
-        private float $posterFrameSecond = 1.0,
     ) {
         if ($this->dctSampleSize < 16 || ($this->dctSampleSize & ($this->dctSampleSize - 1)) !== 0) {
             throw new InvalidArgumentException('dctSampleSize must be a power of two >= 16');
@@ -78,80 +71,44 @@ final readonly class PerceptualHashExtractor implements SingleMetadataExtractorI
         if ($this->phashPrefixLength < 0 || $this->phashPrefixLength > 32) {
             throw new InvalidArgumentException('phashPrefixLength must be within [0..32]');
         }
-
-        if ($this->posterFrameSecond < 0.0) {
-            throw new InvalidArgumentException('posterFrameSecond must be >= 0');
-        }
-
-        $normalizedFfmpegBinary = trim($ffmpegBinary);
-
-        if ($normalizedFfmpegBinary === '') {
-            $normalizedFfmpegBinary = 'ffmpeg';
-        }
-
-        $normalizedFfprobeBinary = trim($ffprobeBinary);
-
-        if ($normalizedFfprobeBinary === '') {
-            $normalizedFfprobeBinary = 'ffprobe';
-        }
-
-        $this->ffmpegBinary  = $normalizedFfmpegBinary;
-        $this->ffprobeBinary = $normalizedFfprobeBinary;
     }
 
     public function supports(string $filepath, Media $media): bool
     {
-        $mime = $media->getMime();
-
-        if (is_string($mime)) {
-            if (str_starts_with($mime, 'image/')) {
-                return true;
-            }
-
-            if (str_starts_with($mime, 'video/')) {
-                return true;
-            }
-        }
-
-        return $media->isVideo();
+        return MimeType::isImageOrVideo($media->getMime()) || $media->isVideo();
     }
 
     public function extract(string $filepath, Media $media): Media
     {
-        $sourcePath = $filepath;
-        $posterPath = null;
+        $input = ImageSampling::selectInput(
+            $filepath,
+            $media->isVideo() || MimeType::isVideo($media->getMime()),
+            $this->posterFrames->createPosterFrame(...),
+            static fn (): ?string => ImageSampling::resolveSource($media->getThumbnails(), $media->getPath()),
+        );
 
-        if ($this->isVideoMedia($media)) {
-            $posterPath = $this->createPosterFrame($filepath);
-
-            if (!is_string($posterPath) || !is_file($posterPath)) {
-                return $media;
-            }
-
-            $sourcePath = $posterPath;
-        } else {
-            $resolved = $this->resolveImageSource($media);
-
-            if (is_string($resolved)) {
-                $sourcePath = $resolved;
-            }
+        if ($input === null || ($input['posterPath'] !== null && !is_file($input['posterPath']))) {
+            return $media;
         }
 
+        $sourcePath = $input['sourcePath'];
+        $posterPath = $input['posterPath'];
+
         if (!is_file($sourcePath)) {
-            $this->cleanupPosterFrame($posterPath);
+            $this->posterFrames->cleanupPosterFrame($posterPath);
 
             return $media;
         }
 
         try {
-            $adapter = $this->createImageAdapter($sourcePath);
+            $adapter = $this->imageAdapters->open($sourcePath);
 
             if (!$adapter instanceof ImageAdapterInterface) {
                 return $media;
             }
 
-            $mat = $this->grayscaleMatrixFromAdapter($adapter, $this->dctSampleSize, $this->dctSampleSize);
-            $mat = $this->normalizeOrientation($mat, $media, $adapter instanceof ImagickImageAdapter);
+            $mat = ImageSampling::lumaMatrixFromRgb($adapter->sampleRgb($this->dctSampleSize, $this->dctSampleSize));
+            $mat = $this->normalizeOrientation($mat, $media, $adapter->handlesExifOrientation());
             $adapter->destroy();
 
             [$phashHex, $phash64] = $this->computePhash128($mat, $this->lowFreqSize);
@@ -178,8 +135,41 @@ final readonly class PerceptualHashExtractor implements SingleMetadataExtractorI
 
             return $media;
         } finally {
-            $this->cleanupPosterFrame($posterPath);
+            $this->posterFrames->cleanupPosterFrame($posterPath);
         }
+    }
+
+    /**
+     * Convert bitstring to hex with safe padding.
+     *
+     * @param string   $bits       bit string like "1010..."
+     * @param int|null $targetBits if provided, left-pad to this bit length first
+     */
+    private function bitsToHex(string $bits, ?int $targetBits = null): string
+    {
+        $len = strlen($bits);
+
+        if ($targetBits !== null && $targetBits > $len) {
+            $bits = str_repeat('0', $targetBits - $len) . $bits;
+            $len  = $targetBits;
+        }
+
+        // pad to nibble boundary
+        $padBits = (4 - ($len % 4)) % 4;
+
+        if ($padBits > 0) {
+            $bits = str_repeat('0', $padBits) . $bits;
+            $len += $padBits;
+        }
+
+        $hex = '';
+
+        for ($i = 0; $i < $len; $i += 4) {
+            $chunk = substr($bits, $i, 4);
+            $hex .= dechex((int) bindec($chunk));
+        }
+
+        return $hex;
     }
 
     /**
@@ -189,11 +179,11 @@ final readonly class PerceptualHashExtractor implements SingleMetadataExtractorI
      */
     private function normalizeOrientation(array $matrix, Media $media, bool $adapterAutoOriented): array
     {
-        if (!$this->isVideoMedia($media) && $media->needsRotation() && !$adapterAutoOriented) {
+        if (!$media->isVideo() && !MimeType::isVideo($media->getMime()) && $media->needsRotation() && !$adapterAutoOriented) {
             $matrix = $this->applyExifOrientationMatrix($matrix, $media->getOrientation());
         }
 
-        if ($this->isVideoMedia($media)) {
+        if ($media->isVideo() || MimeType::isVideo($media->getMime())) {
             return $this->applyVideoRotationMatrix($matrix, $media->getVideoRotationDeg());
         }
 

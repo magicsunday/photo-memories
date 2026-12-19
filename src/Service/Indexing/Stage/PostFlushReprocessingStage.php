@@ -16,7 +16,7 @@ use MagicSunday\Memories\Contract\Indexing\FinalizableMediaIngestionStageInterfa
 use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
 use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
-use MagicSunday\Memories\Service\Indexing\Support\PersistedMediaTracker;
+use MagicSunday\Memories\Service\Indexing\PersistedMediaTracker;
 use MagicSunday\Memories\Service\Metadata\BurstDetector;
 use MagicSunday\Memories\Service\Metadata\LivePairLinker;
 

@@ -13,6 +13,7 @@ namespace MagicSunday\Memories\Service\Clusterer\Title;
 
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Support\FeatureFlagProviderInterface;
+use MagicSunday\Memories\Support\StoryTitleText;
 
 use function array_key_exists;
 use function array_slice;
@@ -116,7 +117,7 @@ final readonly class StoryTitleBuilder
                 $classification = 'Reise';
             }
 
-            $location = $this->resolvePrimaryLocationLabel($params);
+            $location = StoryTitleText::resolvePrimaryLocationLabel($params);
             $base     = $location !== '' ? $classification . ' – ' . $location : $classification;
         }
 
@@ -157,7 +158,7 @@ final readonly class StoryTitleBuilder
         $parts[] = $this->resolveDateLabel($params, $locale);
         $parts[] = $this->formatPeopleShare($params);
 
-        $subtitle = $this->joinParts($parts);
+        $subtitle = StoryTitleText::joinParts($parts);
 
         if ($subtitle !== '') {
             return $subtitle;
@@ -196,7 +197,7 @@ final readonly class StoryTitleBuilder
         $start = $this->dateFormatter->formatDate($params['start_date'] ?? null, $locale);
         $end   = $this->dateFormatter->formatDate($params['end_date'] ?? null, $locale);
 
-        return $this->joinParts([$start, $end], ' – ');
+        return StoryTitleText::joinParts([$start, $end], ' – ');
     }
 
     /**
@@ -452,58 +453,6 @@ final readonly class StoryTitleBuilder
         }
 
         return mb_convert_case($trimmed, MB_CASE_TITLE, 'UTF-8');
-    }
-
-    /**
-     * @param array<string, int|float|string|bool|array<mixed>|null> $params
-     */
-    private function resolvePrimaryLocationLabel(array $params): string
-    {
-        $candidates = [
-            $params['place_city'] ?? null,
-            $params['place'] ?? null,
-            $params['primaryStaypointCity'] ?? null,
-            $params['place_region'] ?? null,
-            $params['primaryStaypointRegion'] ?? null,
-            $params['place_country'] ?? null,
-            $params['primaryStaypointCountry'] ?? null,
-        ];
-
-        foreach ($candidates as $candidate) {
-            if (!is_string($candidate)) {
-                continue;
-            }
-
-            $trimmed = trim($candidate);
-
-            if ($trimmed !== '') {
-                return $trimmed;
-            }
-        }
-
-        return '';
-    }
-
-    /**
-     * @param list<string> $parts
-     */
-    private function joinParts(array $parts, string $separator = ' • '): string
-    {
-        $filtered = [];
-
-        foreach ($parts as $part) {
-            $trimmed = trim($part);
-
-            if ($trimmed !== '') {
-                $filtered[] = $trimmed;
-            }
-        }
-
-        if ($filtered === []) {
-            return '';
-        }
-
-        return implode($separator, $filtered);
     }
 
     private function resolveLocale(?string $locale): string

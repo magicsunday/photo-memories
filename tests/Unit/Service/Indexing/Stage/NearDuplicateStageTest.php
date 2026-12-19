@@ -14,6 +14,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Indexing\Stage;
 use Doctrine\ORM\EntityManagerInterface;
 use MagicSunday\Memories\Contract\Indexing\DuplicateDistanceRecorderInterface;
 use MagicSunday\Memories\Contract\PerceptualHashCandidateLookupInterface;
+use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Entity\MediaDuplicate;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Service\Indexing\Stage\NearDuplicateStage;
@@ -48,24 +49,7 @@ final class NearDuplicateStageTest extends TestCase
             ->with($primary, $secondary, 4)
             ->willReturn(new MediaDuplicate($primary, $secondary, 4));
 
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects(self::once())
-            ->method('contains')
-            ->with($primary)
-            ->willReturn(true);
-
-        $stage = new NearDuplicateStage($entityManager, $candidateLookup, $duplicateRecorder);
-
-        $context = MediaIngestionContext::create(
-            $primary->getPath(),
-            false,
-            false,
-            false,
-            false,
-            new BufferedOutput()
-        )->withMedia($primary);
-
-        $result = $stage->process($context);
+        $result = $this->processFixture($primary, $candidateLookup, $duplicateRecorder);
 
         self::assertSame($primary, $result->getMedia());
     }
@@ -89,24 +73,7 @@ final class NearDuplicateStageTest extends TestCase
         $duplicateRecorder = $this->createMock(DuplicateDistanceRecorderInterface::class);
         $duplicateRecorder->expects(self::never())->method('recordDistance');
 
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects(self::once())
-            ->method('contains')
-            ->with($primary)
-            ->willReturn(true);
-
-        $stage = new NearDuplicateStage($entityManager, $candidateLookup, $duplicateRecorder);
-
-        $context = MediaIngestionContext::create(
-            $primary->getPath(),
-            false,
-            true,
-            false,
-            false,
-            new BufferedOutput()
-        )->withMedia($primary);
-
-        $result = $stage->process($context);
+        $result = $this->processFixture($primary, $candidateLookup, $duplicateRecorder, dryRun: true);
 
         self::assertSame($primary, $result->getMedia());
     }
@@ -122,24 +89,7 @@ final class NearDuplicateStageTest extends TestCase
         $duplicateRecorder = $this->createMock(DuplicateDistanceRecorderInterface::class);
         $duplicateRecorder->expects(self::never())->method('recordDistance');
 
-        $entityManager = $this->createMock(EntityManagerInterface::class);
-        $entityManager->expects(self::once())
-            ->method('contains')
-            ->with($primary)
-            ->willReturn(true);
-
-        $stage = new NearDuplicateStage($entityManager, $candidateLookup, $duplicateRecorder);
-
-        $context = MediaIngestionContext::create(
-            $primary->getPath(),
-            false,
-            false,
-            false,
-            false,
-            new BufferedOutput()
-        )->withMedia($primary);
-
-        $result = $stage->process($context);
+        $result = $this->processFixture($primary, $candidateLookup, $duplicateRecorder);
 
         self::assertSame($primary, $result->getMedia());
     }
@@ -156,25 +106,35 @@ final class NearDuplicateStageTest extends TestCase
         $duplicateRecorder = $this->createMock(DuplicateDistanceRecorderInterface::class);
         $duplicateRecorder->expects(self::never())->method('recordDistance');
 
+        $result = $this->processFixture($primary, $candidateLookup, $duplicateRecorder, managed: false);
+
+        self::assertSame($primary, $result->getMedia());
+    }
+
+    private function processFixture(
+        Media $primary,
+        PerceptualHashCandidateLookupInterface $candidateLookup,
+        DuplicateDistanceRecorderInterface $duplicateRecorder,
+        bool $managed = true,
+        bool $dryRun = false,
+    ): MediaIngestionContext {
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager->expects(self::once())
             ->method('contains')
             ->with($primary)
-            ->willReturn(false);
+            ->willReturn($managed);
 
         $stage = new NearDuplicateStage($entityManager, $candidateLookup, $duplicateRecorder);
 
         $context = MediaIngestionContext::create(
             $primary->getPath(),
             false,
+            $dryRun,
             false,
             false,
-            false,
-            new BufferedOutput()
+            new BufferedOutput(),
         )->withMedia($primary);
 
-        $result = $stage->process($context);
-
-        self::assertSame($primary, $result->getMedia());
+        return $stage->process($context);
     }
 }

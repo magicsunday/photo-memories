@@ -219,43 +219,12 @@ final class DefaultCoverPickerTest extends TestCase
             'people_coverage'      => 0.1,
             'people_face_coverage' => 0.12,
             'people_ratio'         => 0.1,
-            'member_quality'       => [
-                'summary' => [
-                    'quality_avg'    => 0.83,
-                    'aesthetics_avg' => 0.79,
-                ],
-                'weights' => [
-                    'quality'    => 0.6,
-                    'aesthetics' => 0.4,
-                    'duplicates' => [
-                        'phash' => 0.45,
-                        'dhash' => 0.3,
-                    ],
-                ],
-                'members' => [
-                    (string) $travelHero->getId() => [
-                        'quality'    => 0.86,
-                        'aesthetics' => 0.82,
-                    ],
-                    (string) $peopleHero->getId() => [
-                        'quality'    => 0.92,
-                        'aesthetics' => 0.9,
-                    ],
-                ],
-            ],
+            'member_quality'       => $this->travelAndPeopleMemberQuality($travelHero, $peopleHero),
         ];
 
         $context = $this->buildPickerContext($picker, [$travelHero, $peopleHero], $clusterParams);
 
-        self::assertGreaterThan(
-            $this->resolveTravelScore($picker, $peopleHero, $context),
-            $this->resolveTravelScore($picker, $travelHero, $context),
-        );
-
-        self::assertGreaterThan(
-            $this->resolvePeopleScore($picker, $travelHero, $context),
-            $this->resolvePeopleScore($picker, $peopleHero, $context),
-        );
+        $this->assertCandidatesLeadInTheirOwnSignals($picker, $travelHero, $peopleHero, $context);
 
         $result = $picker->pickCover([$travelHero, $peopleHero], $clusterParams);
 
@@ -280,43 +249,12 @@ final class DefaultCoverPickerTest extends TestCase
             'people_face_coverage'   => 0.96,
             'people_ratio'           => 0.92,
             'people_primary_subject' => 'friend-alex',
-            'member_quality'         => [
-                'summary' => [
-                    'quality_avg'    => 0.83,
-                    'aesthetics_avg' => 0.79,
-                ],
-                'weights' => [
-                    'quality'    => 0.6,
-                    'aesthetics' => 0.4,
-                    'duplicates' => [
-                        'phash' => 0.45,
-                        'dhash' => 0.3,
-                    ],
-                ],
-                'members' => [
-                    (string) $travelHero->getId() => [
-                        'quality'    => 0.86,
-                        'aesthetics' => 0.82,
-                    ],
-                    (string) $peopleHero->getId() => [
-                        'quality'    => 0.92,
-                        'aesthetics' => 0.9,
-                    ],
-                ],
-            ],
+            'member_quality'         => $this->travelAndPeopleMemberQuality($travelHero, $peopleHero),
         ];
 
         $context = $this->buildPickerContext($picker, [$travelHero, $peopleHero], $clusterParams);
 
-        self::assertGreaterThan(
-            $this->resolveTravelScore($picker, $peopleHero, $context),
-            $this->resolveTravelScore($picker, $travelHero, $context),
-        );
-
-        self::assertGreaterThan(
-            $this->resolvePeopleScore($picker, $travelHero, $context),
-            $this->resolvePeopleScore($picker, $peopleHero, $context),
-        );
+        $this->assertCandidatesLeadInTheirOwnSignals($picker, $travelHero, $peopleHero, $context);
 
         $result = $picker->pickCover([$travelHero, $peopleHero], $clusterParams);
 
@@ -855,6 +793,55 @@ final class DefaultCoverPickerTest extends TestCase
         $result = $picker->pickCover([$centered, $ruleOfThirds], $clusterParams);
 
         self::assertSame($ruleOfThirds, $result);
+    }
+
+    /** @param array<string, mixed> $context */
+    private function assertCandidatesLeadInTheirOwnSignals(
+        DefaultCoverPicker $picker,
+        Media $travelHero,
+        Media $peopleHero,
+        array $context,
+    ): void {
+        self::assertGreaterThan(
+            $this->resolveTravelScore($picker, $peopleHero, $context),
+            $this->resolveTravelScore($picker, $travelHero, $context),
+        );
+
+        self::assertGreaterThan(
+            $this->resolvePeopleScore($picker, $travelHero, $context),
+            $this->resolvePeopleScore($picker, $peopleHero, $context),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function travelAndPeopleMemberQuality(Media $travelHero, Media $peopleHero): array
+    {
+        return [
+            'summary' => [
+                'quality_avg'    => 0.83,
+                'aesthetics_avg' => 0.79,
+            ],
+            'weights' => [
+                'quality'    => 0.6,
+                'aesthetics' => 0.4,
+                'duplicates' => [
+                    'phash' => 0.45,
+                    'dhash' => 0.3,
+                ],
+            ],
+            'members' => [
+                (string) $travelHero->getId() => [
+                    'quality'    => 0.86,
+                    'aesthetics' => 0.82,
+                ],
+                (string) $peopleHero->getId() => [
+                    'quality'    => 0.92,
+                    'aesthetics' => 0.9,
+                ],
+            ],
+        ];
     }
 
     /**

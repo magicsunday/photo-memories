@@ -14,19 +14,13 @@ namespace MagicSunday\Memories\Service\Geocoding;
 use Doctrine\ORM\EntityManagerInterface;
 use MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface;
 use MagicSunday\Memories\Entity\Location;
+use MagicSunday\Memories\Support\LocationProgressText;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function count;
-use function function_exists;
 use function is_array;
-use function is_string;
 use function iterator_to_array;
-use function mb_strimwidth;
-use function preg_replace;
-use function strlen;
-use function substr;
-use function trim;
 
 /**
  * Class DefaultPoiUpdateProcessor.
@@ -65,8 +59,7 @@ final readonly class DefaultPoiUpdateProcessor implements PoiUpdateProcessorInte
         ]);
 
         foreach ($items as $location) {
-            $label = $this->resolveProgressLabel($location);
-            $progressBar->setMessage($this->formatProgressLabel($label));
+            $progressBar->setMessage(LocationProgressText::format($location->getDisplayName(), $location->getCity()));
 
             $beforePois = $location->getPois();
 
@@ -120,44 +113,6 @@ final readonly class DefaultPoiUpdateProcessor implements PoiUpdateProcessorInte
         }
 
         return iterator_to_array($locations, false);
-    }
-
-    private function formatProgressLabel(string $label): string
-    {
-        $normalized = preg_replace('/\s+/u', ' ', trim($label));
-
-        if (!is_string($normalized) || $normalized === '') {
-            $normalized = $label;
-        }
-
-        if (function_exists('mb_strimwidth')) {
-            return mb_strimwidth($normalized, 0, 70, '…', 'UTF-8');
-        }
-
-        return strlen($normalized) > 70
-            ? substr($normalized, 0, 69) . '…'
-            : $normalized;
-    }
-
-    private function resolveProgressLabel(Location $location): string
-    {
-        $displayName = trim($location->getDisplayName());
-
-        if ($displayName !== '') {
-            return $displayName;
-        }
-
-        $city = $location->getCity();
-
-        if (is_string($city)) {
-            $city = trim($city);
-
-            if ($city !== '') {
-                return $city;
-            }
-        }
-
-        return 'Unbenannter Ort';
     }
 
     /**

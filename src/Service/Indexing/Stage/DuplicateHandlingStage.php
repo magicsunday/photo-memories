@@ -12,10 +12,10 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Indexing\Stage;
 
 use Doctrine\ORM\EntityManagerInterface;
+use MagicSunday\Memories\Contract\Hash\FastHashGeneratorInterface;
 use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
-use MagicSunday\Memories\Service\Hash\Contract\FastHashGeneratorInterface;
 use MagicSunday\Memories\Service\Metadata\MetadataFeatureVersion;
 use Symfony\Component\Console\Output\OutputInterface;
 

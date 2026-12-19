@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Integration\Service\Metadata;
 
+use MagicSunday\Memories\Adapter\Metadata\FfmpegVideoPosterFrameExtractor;
 use MagicSunday\Memories\Contract\Metadata\FaceDetectionBackendInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Metadata\FaceDetectionResult;
@@ -46,7 +47,7 @@ final class FacePresenceDetectorTest extends TestCase
         $ffprobe = $this->createMockFfprobeBinary();
 
         $backend  = new RecordingFaceBackend(FaceDetectionResult::fromCount(1));
-        $detector = new FacePresenceDetector($backend, $ffmpeg, $ffprobe, 1.0);
+        $detector = new FacePresenceDetector($backend, new FfmpegVideoPosterFrameExtractor($ffmpeg, $ffprobe, 1.0, trimBinaryPaths: false));
 
         try {
             $media = $this->makeMedia(
@@ -97,7 +98,7 @@ final class FacePresenceDetectorTest extends TestCase
         $ffprobe = $this->createMockFfprobeBinary();
 
         $backend  = new RecordingFaceBackend(FaceDetectionResult::fromCount(0));
-        $detector = new FacePresenceDetector($backend, $ffmpeg, $ffprobe, 1.0);
+        $detector = new FacePresenceDetector($backend, new FfmpegVideoPosterFrameExtractor($ffmpeg, $ffprobe, 1.0, trimBinaryPaths: false));
 
         try {
             $media = $this->makeMedia(

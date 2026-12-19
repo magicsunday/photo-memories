@@ -17,11 +17,11 @@ use DateTimeZone;
 use MagicSunday\Memories\Clusterer\DaySummaryStage\GpsMetricsStage;
 use MagicSunday\Memories\Clusterer\DaySummaryStage\InitializationStage;
 use MagicSunday\Memories\Clusterer\DaySummaryStage\StaypointStage;
+use MagicSunday\Memories\Clusterer\Service\GeoDbscanHelper;
 use MagicSunday\Memories\Clusterer\Service\PoiClassifier;
 use MagicSunday\Memories\Clusterer\Service\StaypointDetector;
+use MagicSunday\Memories\Clusterer\Service\StaypointIndex;
 use MagicSunday\Memories\Clusterer\Service\TimezoneResolver;
-use MagicSunday\Memories\Clusterer\Support\GeoDbscanHelper;
-use MagicSunday\Memories\Clusterer\Support\StaypointIndex;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -87,6 +87,7 @@ final class StaypointStageTest extends TestCase
         self::assertSame(3, $summary['dominantStaypoints'][0]['memberCount']);
         self::assertSame($summary['dominantStaypoints'][0]['key'], $summary['primaryStaypointKey']);
 
+        self::assertIsArray($summary);
         self::assertArrayHasKey('staypointCount', $summary);
         self::assertSame(count($summary['staypoints']), $summary['staypointCount']);
 

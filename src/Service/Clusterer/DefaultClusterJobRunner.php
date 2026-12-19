@@ -17,12 +17,17 @@ use Doctrine\ORM\EntityManagerInterface;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Contract\Clusterer\ClusterBuildProgressCallbackInterface;
 use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface;
+use MagicSunday\Memories\Contract\Clusterer\ClusterJobRunnerInterface;
 use MagicSunday\Memories\Contract\Clusterer\ClusterPersistenceInterface;
+use MagicSunday\Memories\Contract\Clusterer\HybridClustererInterface;
 use MagicSunday\Memories\Contract\Clusterer\ProgressHandleInterface;
 use MagicSunday\Memories\Contract\Clusterer\ProgressReporterInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterJobRunnerInterface;
-use MagicSunday\Memories\Service\Clusterer\Contract\HybridClustererInterface;
+use MagicSunday\Memories\Model\Clusterer\ClusterJobOptions;
+use MagicSunday\Memories\Model\Clusterer\ClusterJobResult;
+use MagicSunday\Memories\Model\Clusterer\ClusterJobTelemetry;
+use MagicSunday\Memories\Model\Clusterer\ClusterSummary;
+use MagicSunday\Memories\Model\Clusterer\ClusterSummaryTimeRange;
 use MagicSunday\Memories\Service\Clusterer\Debug\VacationDebugContext;
 use MagicSunday\Memories\Service\Metadata\MetadataFeatureVersion;
 use Throwable;
@@ -227,19 +232,7 @@ final readonly class DefaultClusterJobRunner implements ClusterJobRunnerInterfac
 
         if ($draftCount === 0) {
             if ($options->shouldReplace() && !$options->isDryRun()) {
-                $connection = $this->entityManager->getConnection();
-                $this->entityManager->beginTransaction();
-
-                try {
-                    $deleted = $this->persistence->deleteAll();
-                    $this->entityManager->commit();
-                } catch (Throwable $exception) {
-                    if ($connection->isTransactionActive()) {
-                        $this->entityManager->rollback();
-                    }
-
-                    throw $exception;
-                }
+                $deleted = $this->deleteExistingClustersTransactionally();
             }
 
             return new ClusterJobResult(
@@ -296,19 +289,7 @@ final readonly class DefaultClusterJobRunner implements ClusterJobRunnerInterfac
 
         if ($consolidatedCount === 0) {
             if ($options->shouldReplace() && !$options->isDryRun()) {
-                $connection = $this->entityManager->getConnection();
-                $this->entityManager->beginTransaction();
-
-                try {
-                    $deleted = $this->persistence->deleteAll();
-                    $this->entityManager->commit();
-                } catch (Throwable $exception) {
-                    if ($connection->isTransactionActive()) {
-                        $this->entityManager->rollback();
-                    }
-
-                    throw $exception;
-                }
+                $deleted = $this->deleteExistingClustersTransactionally();
             }
 
             $rawMemberTotal = $this->aggregateRawMemberCount($generatedDrafts);
@@ -601,6 +582,28 @@ final readonly class DefaultClusterJobRunner implements ClusterJobRunnerInterfac
     private function createUtcDateTime(int $timestamp): DateTimeImmutable
     {
         return (new DateTimeImmutable('@' . $timestamp))->setTimezone(new DateTimeZone('UTC'));
+    }
+
+    /**
+     * Clears an existing cluster set for a replacing run with no output.
+     */
+    private function deleteExistingClustersTransactionally(): int
+    {
+        $connection = $this->entityManager->getConnection();
+        $this->entityManager->beginTransaction();
+
+        try {
+            $count = $this->persistence->deleteAll();
+            $this->entityManager->commit();
+
+            return $count;
+        } catch (Throwable $exception) {
+            if ($connection->isTransactionActive()) {
+                $this->entityManager->rollback();
+            }
+
+            throw $exception;
+        }
     }
 
     /**

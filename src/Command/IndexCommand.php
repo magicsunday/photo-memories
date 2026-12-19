@@ -14,7 +14,6 @@ namespace MagicSunday\Memories\Command;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Indexing\MediaFileLocatorInterface;
 use MagicSunday\Memories\Service\Indexing\MediaIngestionPipelineInterface;
-use MagicSunday\Memories\Service\Metadata\MetadataFeatureVersion;
 use MagicSunday\Memories\Service\Metadata\MetadataQaReportCollector;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -90,7 +89,7 @@ final class IndexCommand extends Command
         $this->qaReportCollector->reset();
 
         $output->writeln(sprintf('Starte Indexierung: <info>%s</info>', $path));
-        $output->writeln(sprintf('Metadaten-Feature-Version: <info>%d</info>', MetadataFeatureVersion::CURRENT));
+        IndexingConsole::reportFeatureVersion($output);
         $output->writeln($withThumbs ? '<comment>Thumbnails werden erzeugt.</comment>' : '<comment>Thumbnails werden nicht erzeugt (Option --thumbnails verwenden).</comment>');
         $output->writeln($withVideos ? '<comment>Videos werden mit indiziert.</comment>' : '<comment>Videos werden übersprungen (Option --videos verwenden).</comment>');
 
@@ -110,10 +109,7 @@ final class IndexCommand extends Command
         $progress = null;
 
         if ($noProgress === false) {
-            $progress = new ProgressBar($output, $total);
-            $progress->setFormat('%current%/%max% [%bar%] %percent:3s%% | Dauer: %elapsed:6s% | ETA: %estimated:-6s% | Datei: %filename%');
-            $progress->setMessage('', 'filename');
-            $progress->start();
+            $progress = IndexingConsole::startProgress($output, $total);
         }
 
         $count = 0;

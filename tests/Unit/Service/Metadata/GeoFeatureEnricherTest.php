@@ -54,20 +54,8 @@ final class GeoFeatureEnricherTest extends TestCase
         $enricher = $this->createEnricher();
         $result   = $enricher->extract($media->getPath(), $media);
 
-        $expectedHash     = $this->computeHomeConfigHash();
-        $expectedCell     = $this->expectedCell(48.137154, 11.576124);
-        $expectedDistance = $this->expectedDistanceKm(48.137154, 11.576124);
-        $expectedGeohash7 = 'u281z7j';
-        $expectedGeohash5 = 'u281z';
-        $expectedS2Cell   = S2CellId::tokenFromDegrees(48.137154, 11.576124, 12);
-
-        self::assertSame($expectedHash, $result->getHomeConfigHash());
-        self::assertSame($expectedCell, $result->getGeoCell8());
-        self::assertSame($expectedDistance, $result->getDistanceKmFromHome());
-        self::assertSame($expectedGeohash7, $result->getGeohash7());
-        self::assertSame($expectedGeohash5, $result->getGeohash5());
-        self::assertSame($expectedS2Cell, $result->getS2CellId());
-        self::assertTrue($result->needsGeocode());
+        $expectedHash = $this->computeHomeConfigHash();
+        $this->assertRecomputedGeographicFeatures($result, $expectedHash, 48.137154, 11.576124, 'u281z7j', 'u281z');
     }
 
     #[Test]
@@ -127,18 +115,23 @@ final class GeoFeatureEnricherTest extends TestCase
         $enricher = $this->createEnricher();
         $result   = $enricher->extract($media->getPath(), $media);
 
-        $expectedCell     = $this->expectedCell($lat, $lon);
-        $expectedDistance = $this->expectedDistanceKm($lat, $lon);
-        $expectedGeohash7 = 'u2860h8';
-        $expectedGeohash5 = 'u2860';
-        $expectedS2Cell   = S2CellId::tokenFromDegrees($lat, $lon, 12);
+        $this->assertRecomputedGeographicFeatures($result, $expectedHash, $lat, $lon, 'u2860h8', 'u2860');
+    }
 
+    private function assertRecomputedGeographicFeatures(
+        Media $result,
+        string $expectedHash,
+        float $lat,
+        float $lon,
+        string $expectedGeohash7,
+        string $expectedGeohash5,
+    ): void {
         self::assertSame($expectedHash, $result->getHomeConfigHash());
-        self::assertSame($expectedCell, $result->getGeoCell8());
-        self::assertSame($expectedDistance, $result->getDistanceKmFromHome());
+        self::assertSame($this->expectedCell($lat, $lon), $result->getGeoCell8());
+        self::assertSame($this->expectedDistanceKm($lat, $lon), $result->getDistanceKmFromHome());
         self::assertSame($expectedGeohash7, $result->getGeohash7());
         self::assertSame($expectedGeohash5, $result->getGeohash5());
-        self::assertSame($expectedS2Cell, $result->getS2CellId());
+        self::assertSame(S2CellId::tokenFromDegrees($lat, $lon, 12), $result->getS2CellId());
         self::assertTrue($result->needsGeocode());
     }
 

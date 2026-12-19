@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Clusterer;
 
+use MagicSunday\Memories\Contract\Clusterer\ClusterCuratedOverlayRefresherInterface;
 use MagicSunday\Memories\Entity\Cluster;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterCuratedOverlayRefresherInterface;
 
 /**
  * Delegates curated overlay refreshes to the persistence service.

@@ -14,12 +14,12 @@ namespace MagicSunday\Memories\Service\Metadata;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
+use MagicSunday\Memories\Contract\Metadata\CaptureTimeResolverInterface;
 use MagicSunday\Memories\Entity\Enum\TimeSource;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Support\CaptureTimeResolver;
-use MagicSunday\Memories\Service\Metadata\Support\FilenameDateParser;
+use MagicSunday\Memories\Model\Indexing\IndexLogHelper;
+use MagicSunday\Memories\Support\FilenameDateParser;
 use MagicSunday\Memories\Support\IndexLogEntry;
-use MagicSunday\Memories\Support\IndexLogHelper;
 
 use function abs;
 use function filemtime;
@@ -48,7 +48,7 @@ final readonly class TimeNormalizer implements SingleMetadataExtractorInterface
      * @param list<string> $sourcePriority
      */
     public function __construct(
-        private CaptureTimeResolver $captureTimeResolver,
+        private CaptureTimeResolverInterface $captureTimeResolver,
         private string $defaultTimezone,
         private FilenameDateParser $filenameDateParser,
         array $sourcePriority = [],

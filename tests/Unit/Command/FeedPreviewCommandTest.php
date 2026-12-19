@@ -19,18 +19,14 @@ use MagicSunday\Memories\Command\FeedPreviewCommand;
 use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface;
 use MagicSunday\Memories\Entity\Cluster as ClusterEntity;
 use MagicSunday\Memories\Feed\MemoryFeedItem;
-use MagicSunday\Memories\Service\Clusterer\Pipeline\PerMediaCapStage;
-use MagicSunday\Memories\Service\Clusterer\Selection\SelectionPolicyProvider;
 use MagicSunday\Memories\Service\Feed\FeedBuilderInterface;
 use MagicSunday\Memories\Service\Feed\FeedPersonalizationProfile;
-use MagicSunday\Memories\Service\Feed\FeedPersonalizationProfileProvider;
 use MagicSunday\Memories\Service\Feed\FeedVisibilityFilter;
-use MagicSunday\Memories\Support\ClusterEntityToDraftMapper;
+use MagicSunday\Memories\Test\Support\Fixtures\FeedPreviewCommandFixture;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Tester\CommandTester;
 
 use function preg_replace;
 
@@ -49,8 +45,6 @@ final class FeedPreviewCommandTest extends TestCase
         );
 
         $entityManager = $this->createEntityManagerWithResult([$clusterEntity], 5);
-
-        $mapper = new ClusterEntityToDraftMapper();
 
         $consolidator = $this->createMock(ClusterConsolidatorInterface::class);
         $consolidator->expects(self::once())
@@ -90,22 +84,7 @@ final class FeedPreviewCommandTest extends TestCase
                 ];
             });
 
-        $perMediaCapStage  = $this->createPerMediaCapStage();
-        $profileProvider   = $this->createProfileProvider();
-        $selectionPolicies = new SelectionPolicyProvider(['default' => []], 'default');
-
-        $command = new FeedPreviewCommand(
-            $entityManager,
-            $feedBuilder,
-            $consolidator,
-            $perMediaCapStage,
-            $mapper,
-            $selectionPolicies,
-            $profileProvider,
-            10,
-        );
-
-        $tester = new CommandTester($command);
+        $tester = FeedPreviewCommandFixture::createTester($entityManager, $feedBuilder, $consolidator);
         $tester->execute([
             '--limit-clusters' => '5',
             '--min-score'      => '0.55',
@@ -134,9 +113,7 @@ final class FeedPreviewCommandTest extends TestCase
 
         $entityManager = $this->createEntityManagerWithResult([$clusterEntity], 3);
 
-        $mapper = new ClusterEntityToDraftMapper();
-
-        $perMediaCapStage = $this->createPerMediaCapStage(defaultCap: 2);
+        $perMediaCapStage = FeedPreviewCommandFixture::createPerMediaCapStage(defaultCap: 2);
 
         $consolidator = $this->createMock(ClusterConsolidatorInterface::class);
         $consolidator->expects(self::once())
@@ -156,21 +133,7 @@ final class FeedPreviewCommandTest extends TestCase
                 new MemoryFeedItem('travel', 'Titel', 'Sub', null, [1, 2, 3], 0.9, ['scene_tags' => []]),
             ]);
 
-        $profileProvider   = $this->createProfileProvider();
-        $selectionPolicies = new SelectionPolicyProvider(['default' => []], 'default');
-
-        $command = new FeedPreviewCommand(
-            $entityManager,
-            $feedBuilder,
-            $consolidator,
-            $perMediaCapStage,
-            $mapper,
-            $selectionPolicies,
-            $profileProvider,
-            10,
-        );
-
-        $tester = new CommandTester($command);
+        $tester = FeedPreviewCommandFixture::createTester($entityManager, $feedBuilder, $consolidator, $perMediaCapStage);
         $tester->execute([
             '--limit-clusters' => '3',
             '--per-media-cap'  => '1',
@@ -201,8 +164,6 @@ final class FeedPreviewCommandTest extends TestCase
         );
 
         $entityManager = $this->createEntityManagerWithResult([$clusterA, $clusterB], 2);
-
-        $mapper = new ClusterEntityToDraftMapper();
 
         $consolidator = $this->createMock(ClusterConsolidatorInterface::class);
         $consolidator->expects(self::once())
@@ -282,22 +243,7 @@ final class FeedPreviewCommandTest extends TestCase
                 ];
             });
 
-        $perMediaCapStage  = $this->createPerMediaCapStage();
-        $profileProvider   = $this->createProfileProvider();
-        $selectionPolicies = new SelectionPolicyProvider(['default' => []], 'default');
-
-        $command = new FeedPreviewCommand(
-            $entityManager,
-            $feedBuilder,
-            $consolidator,
-            $perMediaCapStage,
-            $mapper,
-            $selectionPolicies,
-            $profileProvider,
-            10,
-        );
-
-        $tester = new CommandTester($command);
+        $tester = FeedPreviewCommandFixture::createTester($entityManager, $feedBuilder, $consolidator);
         $tester->execute([
             '--limit-clusters' => '2',
         ], [
@@ -334,8 +280,6 @@ final class FeedPreviewCommandTest extends TestCase
         );
 
         $entityManager = $this->createEntityManagerWithResult([$cluster], 1);
-
-        $mapper = new ClusterEntityToDraftMapper();
 
         $consolidator = $this->createMock(ClusterConsolidatorInterface::class);
         $consolidator->expects(self::once())
@@ -374,22 +318,7 @@ final class FeedPreviewCommandTest extends TestCase
                 ),
             ]);
 
-        $perMediaCapStage  = $this->createPerMediaCapStage();
-        $profileProvider   = $this->createProfileProvider();
-        $selectionPolicies = new SelectionPolicyProvider(['default' => []], 'default');
-
-        $command = new FeedPreviewCommand(
-            $entityManager,
-            $feedBuilder,
-            $consolidator,
-            $perMediaCapStage,
-            $mapper,
-            $selectionPolicies,
-            $profileProvider,
-            10,
-        );
-
-        $tester = new CommandTester($command);
+        $tester = FeedPreviewCommandFixture::createTester($entityManager, $feedBuilder, $consolidator);
         $tester->execute([
             '--limit-clusters' => '1',
         ], [
@@ -415,7 +344,6 @@ final class FeedPreviewCommandTest extends TestCase
         );
 
         $entityManager = $this->createEntityManagerWithResult([$clusterEntity], 4);
-        $mapper        = new ClusterEntityToDraftMapper();
 
         $consolidator = $this->createMock(ClusterConsolidatorInterface::class);
         $consolidator->expects(self::never())->method('consolidate');
@@ -423,22 +351,7 @@ final class FeedPreviewCommandTest extends TestCase
         $feedBuilder = $this->createMock(FeedBuilderInterface::class);
         $feedBuilder->expects(self::never())->method('build');
 
-        $perMediaCapStage  = $this->createPerMediaCapStage();
-        $profileProvider   = $this->createProfileProvider();
-        $selectionPolicies = new SelectionPolicyProvider(['default' => []], 'default');
-
-        $command = new FeedPreviewCommand(
-            $entityManager,
-            $feedBuilder,
-            $consolidator,
-            $perMediaCapStage,
-            $mapper,
-            $selectionPolicies,
-            $profileProvider,
-            10,
-        );
-
-        $tester = new CommandTester($command);
+        $tester = FeedPreviewCommandFixture::createTester($entityManager, $feedBuilder, $consolidator);
         $tester->execute([
             '--limit-clusters' => '4',
             '--stage'          => 'raw',
@@ -467,7 +380,6 @@ final class FeedPreviewCommandTest extends TestCase
         );
 
         $entityManager = $this->createEntityManagerWithResult([$clusterEntity], 3);
-        $mapper        = new ClusterEntityToDraftMapper();
 
         $consolidator = $this->createMock(ClusterConsolidatorInterface::class);
         $consolidator->expects(self::once())
@@ -477,22 +389,7 @@ final class FeedPreviewCommandTest extends TestCase
         $feedBuilder = $this->createMock(FeedBuilderInterface::class);
         $feedBuilder->expects(self::never())->method('build');
 
-        $perMediaCapStage  = $this->createPerMediaCapStage();
-        $profileProvider   = $this->createProfileProvider();
-        $selectionPolicies = new SelectionPolicyProvider(['default' => []], 'default');
-
-        $command = new FeedPreviewCommand(
-            $entityManager,
-            $feedBuilder,
-            $consolidator,
-            $perMediaCapStage,
-            $mapper,
-            $selectionPolicies,
-            $profileProvider,
-            10,
-        );
-
-        $tester = new CommandTester($command);
+        $tester = FeedPreviewCommandFixture::createTester($entityManager, $feedBuilder, $consolidator);
         $tester->execute([
             '--limit-clusters' => '3',
             '--stage'          => 'merged',
@@ -521,23 +418,7 @@ final class FeedPreviewCommandTest extends TestCase
         $feedBuilder = $this->createMock(FeedBuilderInterface::class);
         $feedBuilder->expects(self::never())->method('build');
 
-        $perMediaCapStage  = $this->createPerMediaCapStage();
-        $mapper            = new ClusterEntityToDraftMapper();
-        $profileProvider   = $this->createProfileProvider();
-        $selectionPolicies = new SelectionPolicyProvider(['default' => []], 'default');
-
-        $command = new FeedPreviewCommand(
-            $entityManager,
-            $feedBuilder,
-            $consolidator,
-            $perMediaCapStage,
-            $mapper,
-            $selectionPolicies,
-            $profileProvider,
-            10,
-        );
-
-        $tester = new CommandTester($command);
+        $tester = FeedPreviewCommandFixture::createTester($entityManager, $feedBuilder, $consolidator);
         $status = $tester->execute([
             '--stage' => 'unknown',
         ], [
@@ -577,34 +458,5 @@ final class FeedPreviewCommandTest extends TestCase
         $entityManager->method('createQueryBuilder')->willReturn($queryBuilder);
 
         return $entityManager;
-    }
-
-    private function createPerMediaCapStage(int $defaultCap = 2): PerMediaCapStage
-    {
-        return new PerMediaCapStage(
-            perMediaCap: $defaultCap,
-            keepOrder: [],
-            algorithmGroups: [],
-            defaultAlgorithmGroup: 'default',
-        );
-    }
-
-    private function createProfileProvider(): FeedPersonalizationProfileProvider
-    {
-        return new FeedPersonalizationProfileProvider([
-            'default' => [
-                'min_score'           => 0.35,
-                'min_members'         => 4,
-                'max_per_day'         => 6,
-                'max_total'           => 30,
-                'max_per_algorithm'   => 8,
-                'quality_floor'       => 0.3,
-                'people_coverage_min' => 0.2,
-                'recent_days'         => 30,
-                'stale_days'          => 365,
-                'recent_score_bonus'  => 0.05,
-                'stale_score_penalty' => 0.04,
-            ],
-        ]);
     }
 }

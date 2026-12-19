@@ -14,12 +14,8 @@ namespace MagicSunday\Memories\Clusterer;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterLocationMetadataTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\CalendarProgressDraftTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Utility\LocationHelper;
 
@@ -31,11 +27,7 @@ use function count;
  */
 final readonly class YearInReviewClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use ContextualClusterBridgeTrait;
-    use MediaFilterTrait;
-    use ClusterBuildHelperTrait;
-    use ClusterLocationMetadataTrait;
-    use ProgressAwareClusterTrait;
+    use CalendarProgressDraftTrait;
 
     private LocationHelper $locationHelper;
 
@@ -125,49 +117,9 @@ final readonly class YearInReviewClusterStrategy implements ClusterStrategyInter
                 'time_range' => $time,
             ];
 
-            $tags = $this->collectDominantTags($list);
-
-            if ($tags !== []) {
-                $params = [...$params, ...$tags];
-            }
-
-            $params = $this->appendLocationMetadata($list, $params);
-
-            $qualityParams = $this->qualityAggregator->buildParams($list);
-
-            foreach ($qualityParams as $qualityKey => $qualityValue) {
-                if ($qualityValue !== null) {
-                    $params[$qualityKey] = $qualityValue;
-                }
-            }
-
-            $peopleParams = $this->buildPeopleParams($list);
-            $params       = [...$params, ...$peopleParams];
-
-            $out[] = new ClusterDraft(
-                algorithm: $this->name(),
-                params: $params,
-                centroid: ['lat' => $centroid['lat'], 'lon' => $centroid['lon']],
-                members: $this->toMemberIds($list)
-            );
+            $out[] = $this->buildCalendarDraft($list, $params, $centroid, $this->qualityAggregator);
         }
 
         return $out;
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

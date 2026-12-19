@@ -14,7 +14,7 @@ namespace MagicSunday\Memories\Test\Unit\Clusterer\Service;
 use DateTimeImmutable;
 use DateTimeZone;
 use MagicSunday\Memories\Clusterer\Service\BaseLocationResolver;
-use MagicSunday\Memories\Clusterer\Support\StaypointIndex;
+use MagicSunday\Memories\Clusterer\Service\StaypointIndex;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;

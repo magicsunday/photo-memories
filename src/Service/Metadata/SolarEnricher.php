@@ -12,9 +12,9 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata;
 
 use DateTimeImmutable;
+use MagicSunday\Memories\Contract\Metadata\CaptureTimeResolverInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Metadata\SolarEventResult;
-use MagicSunday\Memories\Service\Metadata\Support\CaptureTimeResolver;
 use MagicSunday\Memories\Support\ObjectCache;
 
 use function acos;
@@ -43,7 +43,7 @@ final readonly class SolarEnricher implements SingleMetadataExtractorInterface
 
     /** @param ObjectCache<SolarEventResult>|null $cache */
     public function __construct(
-        private CaptureTimeResolver $captureTimeResolver,
+        private CaptureTimeResolverInterface $captureTimeResolver,
         private int $goldenMinutes = 60,
         ?ObjectCache $cache = null,
     ) {

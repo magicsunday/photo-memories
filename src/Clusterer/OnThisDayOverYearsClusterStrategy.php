@@ -17,12 +17,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Support\ClusterBuildHelperTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterLocationMetadataTrait;
-use MagicSunday\Memories\Clusterer\Support\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Support\ContextualClusterBridgeTrait;
-use MagicSunday\Memories\Clusterer\Support\MediaFilterTrait;
-use MagicSunday\Memories\Clusterer\Support\ProgressAwareClusterTrait;
+use MagicSunday\Memories\Clusterer\Service\CalendarProgressDraftTrait;
+use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Utility\LocationHelper;
 
@@ -38,11 +34,7 @@ use function usort;
  */
 final readonly class OnThisDayOverYearsClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use ContextualClusterBridgeTrait;
-    use MediaFilterTrait;
-    use ClusterBuildHelperTrait;
-    use ClusterLocationMetadataTrait;
-    use ProgressAwareClusterTrait;
+    use CalendarProgressDraftTrait;
 
     private LocationHelper $locationHelper;
 
@@ -130,33 +122,7 @@ final readonly class OnThisDayOverYearsClusterStrategy implements ClusterStrateg
             'years'      => array_keys($years),
         ];
 
-        $tags = $this->collectDominantTags($picked);
-
-        if ($tags !== []) {
-            $params = [...$params, ...$tags];
-        }
-
-        $params = $this->appendLocationMetadata($picked, $params);
-
-        $qualityParams = $this->qualityAggregator->buildParams($picked);
-
-        foreach ($qualityParams as $qualityKey => $qualityValue) {
-            if ($qualityValue !== null) {
-                $params[$qualityKey] = $qualityValue;
-            }
-        }
-
-        $peopleParams = $this->buildPeopleParams($picked);
-        $params       = [...$params, ...$peopleParams];
-
-        return [
-            new ClusterDraft(
-                algorithm: $this->name(),
-                params: $params,
-                centroid: ['lat' => $centroid['lat'], 'lon' => $centroid['lon']],
-                members: $this->toMemberIds($picked)
-            ),
-        ];
+        return [$this->buildCalendarDraft($picked, $params, $centroid, $this->qualityAggregator)];
     }
 
     private function monthDayDistance(int $m1, int $d1, int $m2, int $d2): int
@@ -173,21 +139,5 @@ final readonly class OnThisDayOverYearsClusterStrategy implements ClusterStrateg
         $interval = $date->diff($ref);
 
         return $interval->days;
-    }
-
-    /**
-     * @param list<Media>                                       $items
-     * @param callable(int $done, int $max, string $stage):void $update
-     *
-     * @return list<ClusterDraft>
-     */
-    public function clusterWithProgress(array $items, Context $ctx, callable $update): array
-    {
-        return $this->runWithDefaultProgress(
-            $items,
-            $ctx,
-            $update,
-            fn (array $payload, Context $context): array => $this->draft($payload, $context)
-        );
     }
 }

@@ -17,7 +17,7 @@ use MagicSunday\Memories\Clusterer\Selection\MemberSelectorInterface;
 use MagicSunday\Memories\Clusterer\Selection\SimilarityMetrics;
 use MagicSunday\Memories\Clusterer\Selection\VacationMemberSelector;
 use MagicSunday\Memories\Clusterer\Selection\VacationSelectionOptions;
-use MagicSunday\Memories\Clusterer\Support\StaypointIndex;
+use MagicSunday\Memories\Clusterer\Service\StaypointIndex;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Metadata\Quality\MediaQualityAggregator;
 use PHPUnit\Framework\Attributes\CoversClass;

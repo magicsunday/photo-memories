@@ -14,7 +14,7 @@ namespace MagicSunday\Memories\Service\Metadata;
 use DateTimeImmutable;
 use MagicSunday\Memories\Contract\Metadata\LivePairCandidateLookupInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Support\ImageOrVideoSupportTrait;
+use MagicSunday\Memories\Support\MimeType;
 
 use function abs;
 use function array_map;
@@ -28,15 +28,13 @@ use function usort;
  */
 final readonly class LivePairLinker implements SingleMetadataExtractorInterface
 {
-    use ImageOrVideoSupportTrait;
-
     public function __construct(private LivePairCandidateLookupInterface $candidateLookup)
     {
     }
 
     public function supports(string $filepath, Media $media): bool
     {
-        return $this->supportsImageOrVideoMime($media);
+        return MimeType::isImageOrVideo($media->getMime());
     }
 
     public function extract(string $filepath, Media $media): Media

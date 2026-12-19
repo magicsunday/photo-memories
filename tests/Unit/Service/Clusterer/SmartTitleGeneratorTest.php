@@ -19,6 +19,7 @@ use MagicSunday\Memories\Service\Clusterer\Title\LocalizedDateFormatter;
 use MagicSunday\Memories\Service\Clusterer\Title\RouteSummarizer;
 use MagicSunday\Memories\Service\Clusterer\Title\StoryTitleBuilder;
 use MagicSunday\Memories\Service\Clusterer\Title\TitleTemplateProvider;
+use MagicSunday\Memories\Test\Support\Fixtures\RouteWaypointFixture;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -239,39 +240,9 @@ YAML
                     'to'   => (new DateTimeImmutable('2024-06-03 20:00:00', new DateTimeZone('UTC')))->getTimestamp(),
                 ],
                 'travel_waypoints' => [
-                    [
-                        'label'         => 'Alpha',
-                        'city'          => 'Alpha',
-                        'region'        => null,
-                        'country'       => null,
-                        'countryCode'   => null,
-                        'count'         => 5,
-                        'first_seen_at' => 100,
-                        'lat'           => 0.0,
-                        'lon'           => 0.0,
-                    ],
-                    [
-                        'label'         => 'Beta',
-                        'city'          => 'Beta',
-                        'region'        => null,
-                        'country'       => null,
-                        'countryCode'   => null,
-                        'count'         => 4,
-                        'first_seen_at' => 200,
-                        'lat'           => 0.0,
-                        'lon'           => 1.0,
-                    ],
-                    [
-                        'label'         => 'Gamma',
-                        'city'          => 'Gamma',
-                        'region'        => null,
-                        'country'       => null,
-                        'countryCode'   => null,
-                        'count'         => 3,
-                        'first_seen_at' => 300,
-                        'lat'           => 1.0,
-                        'lon'           => 1.0,
-                    ],
+                    RouteWaypointFixture::city('Alpha', 5, 100, 0.0, 0.0),
+                    RouteWaypointFixture::city('Beta', 4, 200, 0.0, 1.0),
+                    RouteWaypointFixture::city('Gamma', 3, 300, 1.0, 1.0),
                 ],
             ],
         );
