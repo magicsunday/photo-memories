@@ -16,8 +16,8 @@ use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Clusterer\Support\PersonSignatureHelper;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Clusterer\Selection\FaceMetricHelper;
 use MagicSunday\Memories\Service\Clusterer\Selection\Stage\SelectionStageInterface;
-use MagicSunday\Memories\Service\Clusterer\Selection\Support\FaceMetricHelper;
 use MagicSunday\Memories\Utility\MediaMath;
 
 use function abs;

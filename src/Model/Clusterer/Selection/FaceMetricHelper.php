@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Clusterer\Selection\Support;
+namespace MagicSunday\Memories\Model\Clusterer\Selection;
 
 /**
  * Normalises and evaluates simple face-detection related metrics.

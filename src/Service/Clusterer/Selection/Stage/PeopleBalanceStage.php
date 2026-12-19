@@ -11,9 +11,9 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Clusterer\Selection\Stage;
 
+use MagicSunday\Memories\Model\Clusterer\Selection\FaceMetricHelper;
 use MagicSunday\Memories\Service\Clusterer\Selection\SelectionPolicy;
 use MagicSunday\Memories\Service\Clusterer\Selection\SelectionTelemetry;
-use MagicSunday\Memories\Service\Clusterer\Selection\Support\FaceMetricHelper;
 
 use function array_intersect;
 use function array_unique;
