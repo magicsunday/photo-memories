@@ -13,11 +13,11 @@ namespace MagicSunday\Memories\Service\Indexing\Stage;
 
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use MagicSunday\Memories\Contract\Indexing\DuplicateDistanceRecorderInterface;
 use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
+use MagicSunday\Memories\Contract\PerceptualHashCandidateLookupInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
-use MagicSunday\Memories\Repository\MediaDuplicateRepository;
-use MagicSunday\Memories\Repository\MediaRepository;
 
 /**
  * Detects perceptually similar media and records their Hamming distance.
@@ -26,8 +26,8 @@ final readonly class NearDuplicateStage implements MediaIngestionStageInterface
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
-        private MediaRepository $mediaRepository,
-        private MediaDuplicateRepository $duplicateRepository,
+        private PerceptualHashCandidateLookupInterface $candidateLookup,
+        private DuplicateDistanceRecorderInterface $duplicateRecorder,
         private int $maxHammingDistance = 6,
     ) {
         if ($this->maxHammingDistance < 0) {
@@ -57,7 +57,7 @@ final readonly class NearDuplicateStage implements MediaIngestionStageInterface
             return $context;
         }
 
-        $candidates = $this->mediaRepository->findNearestByPhash($phash, $this->maxHammingDistance);
+        $candidates = $this->candidateLookup->findNearestByPhash($phash, $this->maxHammingDistance);
 
         if ($candidates === []) {
             return $context;
@@ -79,7 +79,7 @@ final readonly class NearDuplicateStage implements MediaIngestionStageInterface
                 continue;
             }
 
-            $this->duplicateRepository->recordDistance($media, $other, $distance);
+            $this->duplicateRecorder->recordDistance($media, $other, $distance);
         }
 
         return $context;

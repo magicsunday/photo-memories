@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Geocoding;
 
-use MagicSunday\Memories\Service\Geocoding\Contract\OverpassTagSelectorInterface;
+use MagicSunday\Memories\Contract\Geocoding\OverpassTagSelectorInterface;
 
 use function array_any;
 use function array_filter;

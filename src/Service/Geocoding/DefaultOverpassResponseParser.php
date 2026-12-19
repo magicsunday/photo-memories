@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Geocoding;
 
-use MagicSunday\Memories\Service\Geocoding\Contract\OverpassElementFilterInterface;
-use MagicSunday\Memories\Service\Geocoding\Contract\OverpassPrimaryTagResolverInterface;
-use MagicSunday\Memories\Service\Geocoding\Contract\OverpassTagSelectorInterface;
-use MagicSunday\Memories\Service\Geocoding\Contract\PoiNameExtractorInterface;
+use MagicSunday\Memories\Contract\Geocoding\OverpassElementFilterInterface;
+use MagicSunday\Memories\Contract\Geocoding\OverpassPrimaryTagResolverInterface;
+use MagicSunday\Memories\Contract\Geocoding\OverpassTagSelectorInterface;
+use MagicSunday\Memories\Contract\Geocoding\PoiNameExtractorInterface;
 use MagicSunday\Memories\Utility\MediaMath;
 
 use function array_slice;

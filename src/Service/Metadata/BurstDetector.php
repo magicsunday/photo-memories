@@ -16,8 +16,8 @@ use DateTimeInterface;
 use Doctrine\DBAL\Exception;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
+use MagicSunday\Memories\Contract\Metadata\BurstCandidateLookupInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Metadata\Support\ImageOrVideoSupportTrait;
 
 use function abs;
@@ -37,7 +37,7 @@ final readonly class BurstDetector implements SingleMetadataExtractorInterface
 {
     use ImageOrVideoSupportTrait;
 
-    public function __construct(private MediaRepository $mediaRepository)
+    public function __construct(private BurstCandidateLookupInterface $candidateLookup)
     {
     }
 
@@ -108,7 +108,7 @@ final readonly class BurstDetector implements SingleMetadataExtractorInterface
         $seenPaths = [$media->getPath() => true];
         $members   = [$media];
 
-        $candidates = $this->mediaRepository->findNearestByPhash($phash, 8, 16);
+        $candidates = $this->candidateLookup->findNearestByPhash($phash, 8, 16);
 
         foreach ($candidates as $candidateRow) {
             $candidate = $candidateRow['media'];
@@ -147,7 +147,7 @@ final readonly class BurstDetector implements SingleMetadataExtractorInterface
     {
         $members = [$media];
 
-        foreach ($this->mediaRepository->findBurstMembers($burstUuid, $media->getPath()) as $sibling) {
+        foreach ($this->candidateLookup->findBurstMembers($burstUuid, $media->getPath()) as $sibling) {
             $members[] = $sibling;
         }
 

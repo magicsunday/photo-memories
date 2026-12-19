@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Clusterer\Pipeline;
 
 use MagicSunday\Memories\Clusterer\ClusterDraft;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidationStageInterface;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidatorInterface;
+use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidationStageInterface;
+use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface;
 
 /**
  * Executes a configurable list of consolidation stages sequentially.

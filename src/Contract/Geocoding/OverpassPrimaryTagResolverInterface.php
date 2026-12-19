@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Geocoding\Contract;
+namespace MagicSunday\Memories\Contract\Geocoding;
 
 /**
  * Resolves the primary category tag for a POI element.

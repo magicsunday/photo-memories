@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Geocoding;
 
-use MagicSunday\Memories\Service\Geocoding\Contract\OverpassPrimaryTagResolverInterface;
+use MagicSunday\Memories\Contract\Geocoding\OverpassPrimaryTagResolverInterface;
 
 use function array_any;
 use function is_string;

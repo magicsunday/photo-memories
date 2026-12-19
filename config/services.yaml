@@ -83,7 +83,7 @@ services:
     MagicSunday\Memories\Service\Clusterer\Contract\HybridClustererInterface:
         alias: MagicSunday\Memories\Service\Clusterer\HybridClusterer
 
-    MagicSunday\Memories\Service\Clusterer\Contract\ClusterPersistenceInterface:
+    MagicSunday\Memories\Contract\Clusterer\ClusterPersistenceInterface:
         alias: MagicSunday\Memories\Service\Clusterer\ClusterPersistenceService
 
     MagicSunday\Memories\Utility\Contract\LocationLabelResolverInterface:
@@ -211,10 +211,14 @@ services:
             - { name: 'memories.metadata_extractor', priority: 170 }
 
     MagicSunday\Memories\Service\Metadata\BurstDetector:
+        arguments:
+            $candidateLookup: '@MagicSunday\Memories\Repository\MediaRepository'
         tags:
             - { name: 'memories.metadata_extractor', priority: 140 }
 
     MagicSunday\Memories\Service\Metadata\LivePairLinker:
+        arguments:
+            $candidateLookup: '@MagicSunday\Memories\Repository\MediaRepository'
         tags:
             - { name: 'memories.metadata_extractor', priority: 130 }
 
@@ -266,11 +270,14 @@ services:
         tags:
             - { name: 'memories.metadata_extractor', priority: 70 }
 
-    MagicSunday\Memories\Service\Metadata\Support\FaceDetectionAvailability: ~
+    MagicSunday\Memories\Adapter\Metadata\FaceDetectionAvailability: ~
 
-    MagicSunday\Memories\Service\Metadata\Support\CommandLineFaceDetectionBackend:
+    MagicSunday\Memories\Contract\Metadata\FaceDetectionAvailabilityInterface:
+        alias: MagicSunday\Memories\Adapter\Metadata\FaceDetectionAvailability
+
+    MagicSunday\Memories\Adapter\Metadata\CommandLineFaceDetectionBackend:
         arguments:
-            $availability: '@MagicSunday\Memories\Service\Metadata\Support\FaceDetectionAvailability'
+            $availability: '@MagicSunday\Memories\Adapter\Metadata\FaceDetectionAvailability'
             $binary: '%memories.face_detection.binary%'
             $cascadePath: '%memories.face_detection.cascade%'
             $scaleFactor: '%memories.face_detection.scale_factor%'
@@ -279,7 +286,7 @@ services:
             $timeout: '%memories.face_detection.timeout%'
 
     MagicSunday\Memories\Contract\Metadata\FaceDetectionBackendInterface:
-        alias: MagicSunday\Memories\Service\Metadata\Support\CommandLineFaceDetectionBackend
+        alias: MagicSunday\Memories\Adapter\Metadata\CommandLineFaceDetectionBackend
 
     MagicSunday\Memories\Service\Metadata\Quality\MediaQualityAggregator:
         arguments:
@@ -415,11 +422,14 @@ services:
     MagicSunday\Memories\Service\Indexing\Stage\HashStage:
         arguments:
             $hash: '@MagicSunday\Memories\Service\Metadata\PerceptualHashExtractor'
+    MagicSunday\Memories\Contract\PerceptualHashCandidateLookupInterface:
+        alias: MagicSunday\Memories\Repository\MediaRepository
+
+    MagicSunday\Memories\Contract\Indexing\DuplicateDistanceRecorderInterface:
+        alias: MagicSunday\Memories\Repository\MediaDuplicateRepository
+
     MagicSunday\Memories\Service\Indexing\Stage\NearDuplicateStage:
         arguments:
-            $entityManager: '@Doctrine\ORM\EntityManagerInterface'
-            $mediaRepository: '@MagicSunday\Memories\Repository\MediaRepository'
-            $duplicateRepository: '@MagicSunday\Memories\Repository\MediaDuplicateRepository'
             $maxHammingDistance: 6
 
     MagicSunday\Memories\Service\Indexing\Stage\ThumbnailGenerationStage: ~
@@ -510,22 +520,22 @@ services:
 
     MagicSunday\Memories\Service\Geocoding\OverpassElementFilter: ~
 
-    MagicSunday\Memories\Service\Geocoding\Contract\OverpassElementFilterInterface:
+    MagicSunday\Memories\Contract\Geocoding\OverpassElementFilterInterface:
         alias: MagicSunday\Memories\Service\Geocoding\OverpassElementFilter
 
     MagicSunday\Memories\Service\Geocoding\OverpassTagSelector: ~
 
-    MagicSunday\Memories\Service\Geocoding\Contract\OverpassTagSelectorInterface:
+    MagicSunday\Memories\Contract\Geocoding\OverpassTagSelectorInterface:
         alias: MagicSunday\Memories\Service\Geocoding\OverpassTagSelector
 
     MagicSunday\Memories\Service\Geocoding\OverpassPrimaryTagResolver: ~
 
-    MagicSunday\Memories\Service\Geocoding\Contract\OverpassPrimaryTagResolverInterface:
+    MagicSunday\Memories\Contract\Geocoding\OverpassPrimaryTagResolverInterface:
         alias: MagicSunday\Memories\Service\Geocoding\OverpassPrimaryTagResolver
 
     MagicSunday\Memories\Service\Geocoding\PoiNameExtractor: ~
 
-    MagicSunday\Memories\Service\Geocoding\Contract\PoiNameExtractorInterface:
+    MagicSunday\Memories\Contract\Geocoding\PoiNameExtractorInterface:
         alias: MagicSunday\Memories\Service\Geocoding\PoiNameExtractor
 
     MagicSunday\Memories\Service\Geocoding\DefaultOverpassResponseParser: ~
@@ -901,7 +911,7 @@ services:
             $defaultProfile: '%memories.cluster.selection.default_profile%'
             $profiles: '%memories.cluster.selection.profile_values%'
             $algorithmProfiles: '%memories.cluster.selection.algorithm_profiles%'
-            $faceDetectionAvailability: '@MagicSunday\Memories\Service\Metadata\Support\FaceDetectionAvailability'
+            $faceDetectionAvailability: '@MagicSunday\Memories\Contract\Metadata\FaceDetectionAvailabilityInterface'
 
     MagicSunday\Memories\Service\Clusterer\ClusterMemberSelectionProfileProvider: ~
 
@@ -1207,7 +1217,7 @@ services:
     MagicSunday\Memories\Service\Clusterer\Selection\ClusterMemberSelectorInterface:
         alias: MagicSunday\Memories\Service\Clusterer\Selection\PolicyDrivenMemberSelector
 
-    MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidatorInterface:
+    MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface:
         alias: MagicSunday\Memories\Service\Clusterer\Pipeline\PipelineClusterConsolidator
 
     ########################################
@@ -1419,6 +1429,9 @@ services:
     MagicSunday\Memories\Service\Feed\ThumbnailPathResolver: ~
     MagicSunday\Memories\Service\Feed\HtmlFeedRenderer: ~
     MagicSunday\Memories\Service\Feed\HtmlFeedExportService: ~
+
+    MagicSunday\Memories\Contract\RecentClusterLookupInterface:
+        alias: MagicSunday\Memories\Repository\ClusterRepository
     MagicSunday\Memories\Service\Feed\StoryboardTextGenerator:
         arguments:
             $defaultLocale: '%memories.localization.preferred_locale%'

@@ -11,9 +11,9 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Clusterer\Selection;
 
+use MagicSunday\Memories\Adapter\Metadata\FaceDetectionAvailability;
 use MagicSunday\Memories\Clusterer\Selection\SelectionProfileProvider;
 use MagicSunday\Memories\Clusterer\Selection\VacationSelectionOptions;
-use MagicSunday\Memories\Service\Metadata\Support\FaceDetectionAvailability;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 

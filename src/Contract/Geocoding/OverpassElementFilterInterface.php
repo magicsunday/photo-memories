@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Geocoding\Contract;
+namespace MagicSunday\Memories\Contract\Geocoding;
 
 /**
  * Filters raw Overpass API elements to the subset usable for POI processing.

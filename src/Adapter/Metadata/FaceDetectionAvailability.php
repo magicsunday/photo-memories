@@ -9,12 +9,14 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Metadata\Support;
+namespace MagicSunday\Memories\Adapter\Metadata;
+
+use MagicSunday\Memories\Contract\Metadata\FaceDetectionAvailabilityInterface;
 
 /**
  * Tracks runtime availability of the configured face-detection backend.
  */
-final class FaceDetectionAvailability
+final class FaceDetectionAvailability implements FaceDetectionAvailabilityInterface
 {
     private bool $available = true;
 

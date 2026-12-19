@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Geocoding\Contract;
+namespace MagicSunday\Memories\Contract\Geocoding;
 
 /**
  * Selects the relevant tags and names from Overpass POI metadata.

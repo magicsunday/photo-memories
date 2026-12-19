@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Clusterer\Pipeline;
 
 use MagicSunday\Memories\Clusterer\ClusterDraft;
+use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidationStageInterface;
 use MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidationStageInterface;
 
 use function count;
 use function max;

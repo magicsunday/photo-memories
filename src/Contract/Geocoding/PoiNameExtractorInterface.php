@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Geocoding\Contract;
+namespace MagicSunday\Memories\Contract\Geocoding;
 
 /**
  * Resolves the display name for a POI based on extracted name information.

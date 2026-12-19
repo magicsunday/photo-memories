@@ -13,8 +13,8 @@ namespace MagicSunday\Memories\Service\Clusterer\Pipeline;
 
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
+use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidationStageInterface;
 use MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidationStageInterface;
 
 use function array_filter;
 use function array_values;

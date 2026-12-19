@@ -18,6 +18,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
 use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
+use MagicSunday\Memories\Contract\Metadata\BurstCandidateLookupInterface;
+use MagicSunday\Memories\Contract\Metadata\LivePairCandidateLookupInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\MediaFeatureSchema;
 
@@ -30,7 +32,7 @@ use function trim;
 /**
  * Minimal repository wrapper to load Media by IDs efficiently.
  */
-readonly class MediaRepository implements MemberMediaLookupInterface
+readonly class MediaRepository implements MemberMediaLookupInterface, BurstCandidateLookupInterface, LivePairCandidateLookupInterface
 {
     private int $phashPrefixLength;
 

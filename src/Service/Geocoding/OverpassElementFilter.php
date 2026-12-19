@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Geocoding;
 
-use MagicSunday\Memories\Service\Geocoding\Contract\OverpassElementFilterInterface;
+use MagicSunday\Memories\Contract\Geocoding\OverpassElementFilterInterface;
 
 use function is_array;
 use function is_numeric;

@@ -16,11 +16,11 @@ use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
 use MagicSunday\Memories\Clusterer\Contract\TimezoneResolverInterface;
+use MagicSunday\Memories\Contract\Indexing\DuplicateDistanceRecorderInterface;
 use MagicSunday\Memories\Contract\Indexing\FinalizableMediaIngestionStageInterface;
+use MagicSunday\Memories\Contract\PerceptualHashCandidateLookupInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
-use MagicSunday\Memories\Repository\MediaDuplicateRepository;
-use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Hash\Contract\FastHashGeneratorInterface;
 use MagicSunday\Memories\Service\Indexing\DefaultMediaIngestionPipeline;
 use MagicSunday\Memories\Service\Indexing\Stage\BurstLiveStage;
@@ -475,23 +475,23 @@ final class DefaultMediaIngestionPipelineTest extends TestCase
         ?array $imageExtensions,
         ?array $videoExtensions,
         ?FastHashGeneratorInterface $fastHashGenerator = null,
-        ?MediaRepository $mediaRepository = null,
-        ?MediaDuplicateRepository $duplicateRepository = null,
+        ?PerceptualHashCandidateLookupInterface $candidateLookup = null,
+        ?DuplicateDistanceRecorderInterface $duplicateRecorder = null,
     ): DefaultMediaIngestionPipeline {
         $fastHashGenerator ??= $this->createMock(FastHashGeneratorInterface::class);
 
-        if (!$mediaRepository instanceof MediaRepository) {
-            $mediaRepository = $this->createMock(MediaRepository::class);
-            $mediaRepository->expects(self::never())->method('findNearestByPhash');
+        if (!$candidateLookup instanceof PerceptualHashCandidateLookupInterface) {
+            $candidateLookup = $this->createMock(PerceptualHashCandidateLookupInterface::class);
+            $candidateLookup->expects(self::never())->method('findNearestByPhash');
         }
 
-        if (!$duplicateRepository instanceof MediaDuplicateRepository) {
-            $duplicateRepository = $this->createMock(MediaDuplicateRepository::class);
-            $duplicateRepository->expects(self::never())->method('recordDistance');
+        if (!$duplicateRecorder instanceof DuplicateDistanceRecorderInterface) {
+            $duplicateRecorder = $this->createMock(DuplicateDistanceRecorderInterface::class);
+            $duplicateRecorder->expects(self::never())->method('recordDistance');
         }
 
         $tracker            = new PersistedMediaTracker();
-        $nearDuplicateStage = new NearDuplicateStage($entityManager, $mediaRepository, $duplicateRepository);
+        $nearDuplicateStage = new NearDuplicateStage($entityManager, $candidateLookup, $duplicateRecorder);
         $burstDetector      = $extractors['burst']['detector'];
         $livePairLinker     = $extractors['burst']['livePair'];
         $postFlushStage     = new readonly class($tracker) implements FinalizableMediaIngestionStageInterface {

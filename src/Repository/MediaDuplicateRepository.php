@@ -13,6 +13,7 @@ namespace MagicSunday\Memories\Repository;
 
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use MagicSunday\Memories\Contract\Indexing\DuplicateDistanceRecorderInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Entity\MediaDuplicate;
 
@@ -21,7 +22,7 @@ use function strcmp;
 /**
  * Repository helper responsible for persisting perceptual duplicate pairs.
  */
-readonly class MediaDuplicateRepository
+readonly class MediaDuplicateRepository implements DuplicateDistanceRecorderInterface
 {
     public function __construct(private EntityManagerInterface $entityManager)
     {

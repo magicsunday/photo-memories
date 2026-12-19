@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Geocoding;
 
-use MagicSunday\Memories\Service\Geocoding\Contract\PoiNameExtractorInterface;
+use MagicSunday\Memories\Contract\Geocoding\PoiNameExtractorInterface;
 
 use function array_find;
 

@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Clusterer\Selection;
 
-use MagicSunday\Memories\Service\Metadata\Support\FaceDetectionAvailability;
+use MagicSunday\Memories\Contract\Metadata\FaceDetectionAvailabilityInterface;
 
 use function array_key_exists;
 use function array_merge;
@@ -48,7 +48,7 @@ final class SelectionProfileProvider
         private readonly string $defaultProfile = 'default',
         array $profiles = [],
         array $algorithmProfiles = [],
-        private readonly ?FaceDetectionAvailability $faceDetectionAvailability = null,
+        private readonly ?FaceDetectionAvailabilityInterface $faceDetectionAvailability = null,
     ) {
         $this->profiles          = $this->sanitizeProfiles($profiles);
         $this->algorithmProfiles = $this->sanitizeAlgorithmProfiles($algorithmProfiles);

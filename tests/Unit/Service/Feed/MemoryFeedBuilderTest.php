@@ -13,8 +13,8 @@ namespace MagicSunday\Memories\Test\Unit\Service\Feed;
 
 use DateTimeImmutable;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
+use MagicSunday\Memories\Contract\MemberMediaLookupInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Clusterer\TitleGeneratorInterface;
 use MagicSunday\Memories\Service\Feed\CoverPickerInterface;
 use MagicSunday\Memories\Service\Feed\FeedPersonalizationProfile;
@@ -43,7 +43,7 @@ final class MemoryFeedBuilderTest extends TestCase
         $visible = $this->buildMedia(1, false);
         $hidden  = $this->buildMedia(2, true);
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository
             ->expects(self::once())
             ->method('findByIds')
@@ -93,7 +93,7 @@ final class MemoryFeedBuilderTest extends TestCase
         $coverPicker = self::createStub(CoverPickerInterface::class);
         $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository
             ->expects(self::exactly(2))
             ->method('findByIds')
@@ -202,7 +202,7 @@ final class MemoryFeedBuilderTest extends TestCase
         $coverPicker = self::createStub(CoverPickerInterface::class);
         $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository
             ->expects(self::once())
             ->method('findByIds')
@@ -272,7 +272,7 @@ final class MemoryFeedBuilderTest extends TestCase
         $coverPicker = self::createStub(CoverPickerInterface::class);
         $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository
             ->expects(self::once())
             ->method('findByIds')
@@ -342,7 +342,7 @@ final class MemoryFeedBuilderTest extends TestCase
         $coverPicker = self::createStub(CoverPickerInterface::class);
         $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository
             ->expects(self::once())
             ->method('findByIds')
@@ -416,7 +416,7 @@ final class MemoryFeedBuilderTest extends TestCase
         $coverPicker = self::createStub(CoverPickerInterface::class);
         $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository
             ->expects(self::once())
             ->method('findByIds')
@@ -506,7 +506,7 @@ final class MemoryFeedBuilderTest extends TestCase
         $coverPicker = self::createStub(CoverPickerInterface::class);
         $coverPicker->method('pickCover')->willReturnCallback(static fn (array $members): ?Media => $members[0] ?? null);
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository
             ->expects(self::once())
             ->method('findByIds')
@@ -582,7 +582,7 @@ final class MemoryFeedBuilderTest extends TestCase
         $coverPicker = $this->createMock(CoverPickerInterface::class);
         $coverPicker->expects(self::never())->method('pickCover');
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository->expects(self::never())->method('findByIds');
 
         $seriesHighlightService = new SeriesHighlightService();
@@ -624,7 +624,7 @@ final class MemoryFeedBuilderTest extends TestCase
         $media = $this->buildMedia(1, false, new DateTimeImmutable('2024-01-01T10:00:00Z'));
         $media->setPersons(['Alice']);
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository->expects(self::once())->method('findByIds')->with([1], false)->willReturn([$media]);
 
         $seriesHighlightService = new SeriesHighlightService();
@@ -691,7 +691,7 @@ final class MemoryFeedBuilderTest extends TestCase
 
         $media = $this->buildMedia(5, false, new DateTimeImmutable('2024-01-01T10:00:00Z'));
 
-        $mediaRepository = $this->createMock(MediaRepository::class);
+        $mediaRepository = $this->createMock(MemberMediaLookupInterface::class);
         $mediaRepository->expects(self::once())->method('findByIds')->with([5], false)->willReturn([$media]);
 
         $seriesHighlightService = new SeriesHighlightService();

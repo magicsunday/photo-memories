@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Service\Metadata;
 
+use MagicSunday\Memories\Contract\Metadata\BurstCandidateLookupInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Repository\MediaRepository;
 use MagicSunday\Memories\Service\Metadata\BurstDetector;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -29,7 +29,7 @@ final class BurstDetectorTest extends TestCase
             $media->setBurstUuid('apple-burst');
         });
 
-        $repository = $this->createMock(MediaRepository::class);
+        $repository = $this->createMock(BurstCandidateLookupInterface::class);
         $repository->expects(self::never())->method('findNearestByPhash');
 
         $detector = new BurstDetector($repository);
@@ -61,7 +61,7 @@ final class BurstDetectorTest extends TestCase
             $media->setBurstUuid('keep-existing');
         });
 
-        $repository = $this->createMock(MediaRepository::class);
+        $repository = $this->createMock(BurstCandidateLookupInterface::class);
         $repository
             ->expects(self::once())
             ->method('findNearestByPhash')
@@ -105,7 +105,7 @@ final class BurstDetectorTest extends TestCase
             $media->setSharpness(0.85);
         });
 
-        $repository = $this->createMock(MediaRepository::class);
+        $repository = $this->createMock(BurstCandidateLookupInterface::class);
         $repository->expects(self::never())->method('findNearestByPhash');
         $repository
             ->expects(self::once())
