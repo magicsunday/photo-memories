@@ -28,7 +28,7 @@ services:
     MagicSunday\Memories\Application:
         public: true
         arguments:
-            $commands: !tagged command
+            $commands: !tagged_iterator command
 
     Psr\Log\LoggerInterface:
         class: Psr\Log\NullLogger
