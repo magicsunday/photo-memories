@@ -109,11 +109,19 @@ final class CreateVersionTest extends TestCase
     {
         $this->installRemoteThatRefusesTheBranch();
 
-        $status = $this->runScript("1.0.1\n");
+        // Without an explicit branch refspec Git would push this tag even though main is refused.
+        $repository = $this->workDir . '/repository';
 
-        self::assertNotSame(0, $status);
+        $this->git(['config', '--add', 'remote.origin.push', 'refs/heads/main:refs/heads/main'], $repository);
+        $this->git(['config', '--add', 'remote.origin.push', 'refs/tags/*:refs/tags/*'], $repository);
+
+        $process = $this->runScript("1.0.1\n");
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('Could not confirm the push of refs/heads/main.', $process->getErrorOutput());
         self::assertSame('', $this->git(['tag', '--list', '1.0.1'], $this->workDir . '/remote.git'));
-        self::assertSame('1.0.1', $this->git(['tag', '--list', '1.0.1'], $this->workDir . '/repository'));
+        self::assertSame('1.0.1', $this->git(['tag', '--list', '1.0.1'], $repository));
+        self::assertSame([], $this->refs($this->workDir . '/remote.git', 'refs/tags'));
     }
 
     /**
@@ -124,9 +132,9 @@ final class CreateVersionTest extends TestCase
     #[Test]
     public function publishesTheReleaseCommitAndOnlyTheReleaseTag(): void
     {
-        $status = $this->runScript("1.0.1\n");
+        $process = $this->runScript("1.0.1\n");
 
-        self::assertSame(0, $status);
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
 
         $remote = $this->workDir . '/remote.git';
 
@@ -156,12 +164,61 @@ final class CreateVersionTest extends TestCase
         $this->git(['remote', 'add', 'other', $other], $repository);
         $this->git(['config', 'branch.main.pushRemote', 'other'], $repository);
 
-        $status = $this->runScript("1.0.1\n");
+        $process = $this->runScript("1.0.1\n");
 
-        self::assertSame(0, $status);
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         self::assertSame(['refs/tags/1.0.1'], $this->refs($this->workDir . '/remote.git', 'refs/tags/1.0.1'));
         self::assertSame([], $this->refs($other, 'refs/heads'));
         self::assertSame([], $this->refs($other, 'refs/tags'));
+    }
+
+    #[Test]
+    public function reportsAnUnavailableRemoteAsAPushFailure(): void
+    {
+        $repository = $this->workDir . '/repository';
+
+        $this->git(['remote', 'set-url', 'origin', $this->workDir . '/missing.git'], $repository);
+
+        $process = $this->runScript("1.0.1\n");
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('Could not confirm the push of refs/heads/main.', $process->getErrorOutput());
+        self::assertStringContainsString('Tag 1.0.1 was not pushed.', $process->getErrorOutput());
+        self::assertSame('1.0.1', $this->git(['tag', '--list', '1.0.1'], $repository));
+    }
+
+    #[Test]
+    public function rejectsInvalidTagNamesBeforeChangingTheVersion(): void
+    {
+        $repository = $this->workDir . '/repository';
+        $original   = $this->git(['rev-parse', 'HEAD'], $repository);
+
+        foreach (["-invalid\n", "1.0.\\1\n"] as $input) {
+            $process = $this->runScript($input);
+
+            self::assertNotSame(0, $process->getExitCode());
+            self::assertStringContainsString('Invalid version tag:', $process->getErrorOutput());
+            self::assertSame($original, $this->git(['rev-parse', 'HEAD'], $repository));
+            self::assertSame('', $this->git(['status', '--porcelain'], $repository));
+        }
+    }
+
+    #[Test]
+    public function leavesARecoveryHintWhenTagCreationFails(): void
+    {
+        $repository = $this->workDir . '/repository';
+        $remote     = $this->workDir . '/remote.git';
+        $original   = $this->git(['rev-parse', 'HEAD'], $repository);
+
+        $this->git(['tag', '1.0.1'], $repository);
+
+        $process = $this->runScript("1.0.1\n");
+
+        self::assertNotSame(0, $process->getExitCode());
+        self::assertStringContainsString('Could not create tag 1.0.1. The release commit is local; nothing was pushed.', $process->getErrorOutput());
+        self::assertSame('Release 1.0.1', $this->git(['log', '-1', '--format=%s'], $repository));
+        self::assertSame($original, $this->git(['rev-parse', 'refs/heads/main'], $remote));
+        self::assertSame([], $this->refs($remote, 'refs/tags'));
     }
 
     /**
@@ -180,11 +237,11 @@ final class CreateVersionTest extends TestCase
     }
 
     /**
-     * Runs the script in the scratch repository and returns its exit status.
+     * Runs the script in the scratch repository and returns the completed process.
      *
      * @param string $input The text that the script reads from its input
      */
-    private function runScript(string $input): int
+    private function runScript(string $input): Process
     {
         $process = new Process(
             ['bash', $this->workDir . '/repository/scripts/create-version'],
@@ -195,7 +252,7 @@ final class CreateVersionTest extends TestCase
 
         $process->run();
 
-        return (int) $process->getExitCode();
+        return $process;
     }
 
     /**
@@ -220,7 +277,11 @@ final class CreateVersionTest extends TestCase
      */
     private function git(array $arguments, string $directory): string
     {
-        $process = new Process(['git', ...$arguments], $directory, ['PATH' => '/usr/local/bin:/usr/bin:/bin', 'HOME' => $this->workDir]);
+        $process = new Process(
+            ['git', ...$arguments],
+            $directory,
+            ['PATH' => '/usr/local/bin:/usr/bin:/bin', 'HOME' => $this->workDir]
+        );
         $process->mustRun();
 
         return trim($process->getOutput());
