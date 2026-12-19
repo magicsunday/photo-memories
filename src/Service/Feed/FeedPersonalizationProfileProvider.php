@@ -46,7 +46,15 @@ final class FeedPersonalizationProfileProvider
                 continue;
             }
 
-            $this->profiles[$key] = $this->createProfile($key, $config);
+            $numericConfig = [];
+
+            foreach ($config as $field => $value) {
+                if (is_string($field) && is_numeric($value)) {
+                    $numericConfig[$field] = $value;
+                }
+            }
+
+            $this->profiles[$key] = $this->createProfile($key, $numericConfig);
         }
 
         if (!array_key_exists($this->defaultProfile, $this->profiles)) {
@@ -74,7 +82,7 @@ final class FeedPersonalizationProfileProvider
     }
 
     /**
-     * @param array<string, mixed> $config
+     * @param array<string, int|float|numeric-string> $config
      */
     private function createProfile(string $key, array $config): FeedPersonalizationProfile
     {
@@ -107,38 +115,18 @@ final class FeedPersonalizationProfileProvider
     }
 
     /**
-     * @param array<string, mixed> $config
+     * @param array<string, int|float|numeric-string> $config
      */
     private function floatValue(array $config, string $key, float $fallback): float
     {
-        if (!array_key_exists($key, $config)) {
-            return $fallback;
-        }
-
-        $value = $config[$key];
-
-        if (is_numeric($value)) {
-            return (float) $value;
-        }
-
-        return $fallback;
+        return (float) ($config[$key] ?? $fallback);
     }
 
     /**
-     * @param array<string, mixed> $config
+     * @param array<string, int|float|numeric-string> $config
      */
     private function intValue(array $config, string $key, int $fallback): int
     {
-        if (!array_key_exists($key, $config)) {
-            return $fallback;
-        }
-
-        $value = $config[$key];
-
-        if (is_numeric($value)) {
-            return (int) $value;
-        }
-
-        return $fallback;
+        return (int) ($config[$key] ?? $fallback);
     }
 }

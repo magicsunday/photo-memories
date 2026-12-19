@@ -63,6 +63,26 @@ final class FeedPersonalizationProfileProviderTest extends TestCase
     }
 
     #[Test]
+    public function acceptsNumericConfigValuesAndIgnoresMalformedValues(): void
+    {
+        $provider = new FeedPersonalizationProfileProvider([
+            'default' => [
+                'min_score'   => '0.25',
+                'min_members' => '3',
+                'max_total'   => false,
+                'recent_days' => ['30'],
+                0             => 42,
+            ],
+        ]);
+
+        $profile = $provider->getProfile();
+        self::assertSame(0.25, $profile->getMinScore());
+        self::assertSame(3, $profile->getMinMembers());
+        self::assertSame(60, $profile->getMaxTotal());
+        self::assertSame(0, $profile->getRecentDays());
+    }
+
+    #[Test]
     public function throwsWhenDefaultMissing(): void
     {
         $this->expectException(InvalidArgumentException::class);
