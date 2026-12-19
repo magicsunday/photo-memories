@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Metadata\Feature;
+namespace MagicSunday\Memories\Model;
 
 use InvalidArgumentException;
 use MagicSunday\Memories\Entity\Enum\ContentKind;

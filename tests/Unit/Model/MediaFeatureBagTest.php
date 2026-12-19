@@ -9,11 +9,11 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Test\Unit\Service\Metadata\Feature;
+namespace MagicSunday\Memories\Test\Unit\Model;
 
 use InvalidArgumentException;
 use MagicSunday\Memories\Entity\Enum\ContentKind;
-use MagicSunday\Memories\Service\Metadata\Feature\MediaFeatureBag;
+use MagicSunday\Memories\Model\MediaFeatureBag;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use stdClass;
