@@ -232,7 +232,7 @@ final class MemoryFeedBuilderTest extends TestCase
             'score'          => 0.8,
             'time_range'     => ['to' => time()],
             'member_quality' => [
-                'ordered' => [3, 1, 4],
+                'ordered' => ['3', 1, '01', 0, 'bad', -1, 4],
                 'summary' => [
                     'selection_profile' => ['minimum_total' => 3],
                     'selection_counts'  => ['curated' => 3],
@@ -259,6 +259,7 @@ final class MemoryFeedBuilderTest extends TestCase
         self::assertIsArray($feedOverlay);
         self::assertTrue($feedOverlay['used']);
         self::assertSame(3, $feedOverlay['minimum_total']);
+        self::assertSame(3, $feedOverlay['requested_count']);
         self::assertSame(3, $feedOverlay['applied_count']);
     }
 

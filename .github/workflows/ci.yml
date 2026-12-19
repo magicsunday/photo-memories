@@ -76,6 +76,10 @@ jobs:
               if: ${{ always() && steps.install.conclusion == 'success' }}
               run: composer ci:test:php:unit
 
+            - name: SPA unit tests
+              if: ${{ always() && steps.install.conclusion == 'success' }}
+              run: npm run test:unit
+
             - name: Build SPA
               if: ${{ always() && steps.install.conclusion == 'success' }}
               run: npm run build
