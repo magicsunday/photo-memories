@@ -26,21 +26,10 @@ final class DuplicateCollapseStageTest extends TestCase
     {
         $stage = new DuplicateCollapseStage(['primary', 'secondary']);
 
-        $metadata = ['bucket_key' => 'spring'];
+        $drafts                                             = $this->springDuplicateCandidates();
+        [, , $secondaryHigher, $secondaryEqual, $unrelated] = $drafts;
 
-        $primaryWinner   = $this->createDraft('primary', 0.8, [1, 2, 3], $metadata);
-        $primaryLower    = $this->createDraft('primary', 0.5, [3, 1, 2], $metadata);
-        $secondaryHigher = $this->createDraft('secondary', 0.9, [1, 2, 3], $metadata);
-        $secondaryEqual  = $this->createDraft('secondary', 0.9, [3, 2, 1], $metadata);
-        $unrelated       = $this->createDraft('primary', 0.7, [4, 5]);
-
-        $result = $stage->process([
-            $primaryWinner,
-            $primaryLower,
-            $secondaryHigher,
-            $secondaryEqual,
-            $unrelated,
-        ]);
+        $result = $stage->process($drafts);
 
         self::assertCount(2, $result);
         self::assertTrue(in_array($unrelated, $result, true));
@@ -123,21 +112,7 @@ final class DuplicateCollapseStageTest extends TestCase
         $emitter = new RecordingMonitoringEmitter();
         $stage   = new DuplicateCollapseStage(['primary', 'secondary'], $emitter);
 
-        $metadata = ['bucket_key' => 'spring'];
-
-        $primaryWinner   = $this->createDraft('primary', 0.8, [1, 2, 3], $metadata);
-        $primaryLower    = $this->createDraft('primary', 0.5, [3, 1, 2], $metadata);
-        $secondaryHigher = $this->createDraft('secondary', 0.9, [1, 2, 3], $metadata);
-        $secondaryEqual  = $this->createDraft('secondary', 0.9, [3, 2, 1], $metadata);
-        $unrelated       = $this->createDraft('primary', 0.7, [4, 5]);
-
-        $stage->process([
-            $primaryWinner,
-            $primaryLower,
-            $secondaryHigher,
-            $secondaryEqual,
-            $unrelated,
-        ]);
+        $stage->process($this->springDuplicateCandidates());
 
         self::assertCount(2, $emitter->events);
         $start = $emitter->events[0];
@@ -152,6 +127,20 @@ final class DuplicateCollapseStageTest extends TestCase
         self::assertSame(2, $completed['context']['post_count']);
         self::assertSame(3, $completed['context']['dropped_duplicates']);
         self::assertSame(2, $completed['context']['unique_fingerprints']);
+    }
+
+    /** @return array{ClusterDraft, ClusterDraft, ClusterDraft, ClusterDraft, ClusterDraft} */
+    private function springDuplicateCandidates(): array
+    {
+        $metadata = ['bucket_key' => 'spring'];
+
+        $primaryWinner   = $this->createDraft('primary', 0.8, [1, 2, 3], $metadata);
+        $primaryLower    = $this->createDraft('primary', 0.5, [3, 1, 2], $metadata);
+        $secondaryHigher = $this->createDraft('secondary', 0.9, [1, 2, 3], $metadata);
+        $secondaryEqual  = $this->createDraft('secondary', 0.9, [3, 2, 1], $metadata);
+        $unrelated       = $this->createDraft('primary', 0.7, [4, 5]);
+
+        return [$primaryWinner, $primaryLower, $secondaryHigher, $secondaryEqual, $unrelated];
     }
 
     /**

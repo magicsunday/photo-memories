@@ -27,6 +27,7 @@ use MagicSunday\Memories\Service\Indexing\Stage\PersistenceBatchStage;
 use MagicSunday\Memories\Service\Indexing\Stage\PostFlushReprocessingStage;
 use MagicSunday\Memories\Service\Metadata\BurstDetector;
 use MagicSunday\Memories\Service\Metadata\LivePairLinker;
+use MagicSunday\Memories\Test\Support\PerceptualHashFixture;
 use MagicSunday\Memories\Test\TestCase;
 use Override;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -44,32 +45,10 @@ final class PostFlushReprocessingIntegrationTest extends TestCase
     #[Test]
     public function itLinksBurstMembersAfterSingleRun(): void
     {
-        $repository          = new InMemoryMediaRepository(self::createStub(EntityManagerInterface::class));
-        $tracker             = new PersistedMediaTracker();
-        $duplicateRepository = new RecordingMediaDuplicateRepository(self::createStub(EntityManagerInterface::class));
-
-        $entityManager = self::createStub(EntityManagerInterface::class);
-        $this->configureEntityManager($entityManager, $repository);
-
-        $nearDuplicateStage = new NearDuplicateStage($entityManager, $repository, $duplicateRepository, 6);
-        $burstDetector      = new BurstDetector($repository);
-        $livePairLinker     = new LivePairLinker($repository);
-
-        $pipeline = new DefaultMediaIngestionPipeline([
-            new FixtureSeedStage([
-                '/burst-a.jpg' => fn (): Media => $this->makeBurstCandidate('/burst-a.jpg', 'aaaa', '2024-05-04T10:00:00+00:00'),
-                '/burst-b.jpg' => fn (): Media => $this->makeBurstCandidate('/burst-b.jpg', 'bbbb', '2024-05-04T10:00:01+00:00'),
-            ]),
-            new PersistenceBatchStage($entityManager, 10, $tracker),
-            new PostFlushReprocessingStage(
-                $tracker,
-                $repository,
-                $nearDuplicateStage,
-                $burstDetector,
-                $livePairLinker,
-                $entityManager,
-            ),
-        ], ['mov']);
+        [$pipeline, $repository, $duplicateRepository] = $this->createPipeline([
+            '/burst-a.jpg' => fn (): Media => $this->makeBurstCandidate('/burst-a.jpg', 'aaaa', '2024-05-04T10:00:00+00:00'),
+            '/burst-b.jpg' => fn (): Media => $this->makeBurstCandidate('/burst-b.jpg', 'bbbb', '2024-05-04T10:00:01+00:00'),
+        ]);
 
         $this->runPipeline($pipeline, ['/burst-a.jpg', '/burst-b.jpg']);
 
@@ -98,32 +77,10 @@ final class PostFlushReprocessingIntegrationTest extends TestCase
     #[Test]
     public function itLinksLivePairsAfterSingleRun(): void
     {
-        $repository          = new InMemoryMediaRepository(self::createStub(EntityManagerInterface::class));
-        $tracker             = new PersistedMediaTracker();
-        $duplicateRepository = new RecordingMediaDuplicateRepository(self::createStub(EntityManagerInterface::class));
-
-        $entityManager = self::createStub(EntityManagerInterface::class);
-        $this->configureEntityManager($entityManager, $repository);
-
-        $nearDuplicateStage = new NearDuplicateStage($entityManager, $repository, $duplicateRepository, 6);
-        $burstDetector      = new BurstDetector($repository);
-        $livePairLinker     = new LivePairLinker($repository);
-
-        $pipeline = new DefaultMediaIngestionPipeline([
-            new FixtureSeedStage([
-                '/live-photo.jpg' => fn (): Media => $this->makeLivePairPhoto('/live-photo.jpg'),
-                '/live-video.mov' => fn (): Media => $this->makeLivePairVideo('/live-video.mov'),
-            ]),
-            new PersistenceBatchStage($entityManager, 10, $tracker),
-            new PostFlushReprocessingStage(
-                $tracker,
-                $repository,
-                $nearDuplicateStage,
-                $burstDetector,
-                $livePairLinker,
-                $entityManager,
-            ),
-        ], ['mov']);
+        [$pipeline, $repository] = $this->createPipeline([
+            '/live-photo.jpg' => fn (): Media => $this->makeLivePairPhoto('/live-photo.jpg'),
+            '/live-video.mov' => fn (): Media => $this->makeLivePairVideo('/live-video.mov'),
+        ]);
 
         $this->runPipeline($pipeline, ['/live-photo.jpg', '/live-video.mov']);
 
@@ -139,6 +96,40 @@ final class PostFlushReprocessingIntegrationTest extends TestCase
         self::assertSame($photo, $video->getLivePairMedia());
         self::assertNotNull($photo->getLivePairChecksum());
         self::assertSame($photo->getLivePairChecksum(), $video->getLivePairChecksum());
+    }
+
+    /**
+     * @param array<string, callable(): Media> $factories
+     *
+     * @return array{DefaultMediaIngestionPipeline, InMemoryMediaRepository, RecordingMediaDuplicateRepository}
+     */
+    private function createPipeline(array $factories): array
+    {
+        $repository          = new InMemoryMediaRepository(self::createStub(EntityManagerInterface::class));
+        $tracker             = new PersistedMediaTracker();
+        $duplicateRepository = new RecordingMediaDuplicateRepository(self::createStub(EntityManagerInterface::class));
+
+        $entityManager = self::createStub(EntityManagerInterface::class);
+        $this->configureEntityManager($entityManager, $repository);
+
+        $nearDuplicateStage = new NearDuplicateStage($entityManager, $repository, $duplicateRepository, 6);
+        $burstDetector      = new BurstDetector($repository);
+        $livePairLinker     = new LivePairLinker($repository);
+
+        $pipeline = new DefaultMediaIngestionPipeline([
+            new FixtureSeedStage($factories),
+            new PersistenceBatchStage($entityManager, 10, $tracker),
+            new PostFlushReprocessingStage(
+                $tracker,
+                $repository,
+                $nearDuplicateStage,
+                $burstDetector,
+                $livePairLinker,
+                $entityManager,
+            ),
+        ], ['mov']);
+
+        return [$pipeline, $repository, $duplicateRepository];
     }
 
     /**
@@ -321,7 +312,7 @@ final readonly class InMemoryMediaRepository extends MediaRepository
                 continue;
             }
 
-            $distance = $this->calculateHammingDistance($phashHex, strtolower($otherPhash));
+            $distance = PerceptualHashFixture::hammingDistance($phashHex, strtolower($otherPhash));
 
             if ($distance > $maxHamming) {
                 continue;
@@ -435,35 +426,6 @@ final readonly class InMemoryMediaRepository extends MediaRepository
         }
 
         return null;
-    }
-
-    private function calculateHammingDistance(string $left, string $right): int
-    {
-        $length = max(strlen($left), strlen($right));
-        $left   = str_pad($left, $length, '0');
-        $right  = str_pad($right, $length, '0');
-
-        $distance = 0;
-
-        for ($index = 0; $index < $length; ++$index) {
-            $leftNibble  = (int) base_convert($left[$index], 16, 10);
-            $rightNibble = (int) base_convert($right[$index], 16, 10);
-            $distance += $this->bitCount($leftNibble ^ $rightNibble);
-        }
-
-        return $distance;
-    }
-
-    private function bitCount(int $value): int
-    {
-        $count = 0;
-
-        while ($value > 0) {
-            $count += $value & 1;
-            $value >>= 1;
-        }
-
-        return $count;
     }
 }
 

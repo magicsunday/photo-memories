@@ -27,7 +27,6 @@ use function is_string;
 use function max;
 use function sort;
 use function sprintf;
-use function substr;
 
 /**
  * Removes exact duplicates based on normalized member fingerprints.
@@ -387,32 +386,7 @@ final class DuplicateCollapseStage implements ClusterConsolidationStageInterface
      */
     private function resolvePhashBucket(ClusterDraft $draft): ?array
     {
-        $params    = $draft->getParams();
-        $selection = $params['member_selection'] ?? null;
-
-        if (!is_array($selection)) {
-            return null;
-        }
-
-        $hashSamples = $selection['hash_samples'] ?? null;
-
-        if (!is_array($hashSamples) || $hashSamples === []) {
-            return null;
-        }
-
-        $values = [];
-
-        foreach ($hashSamples as $hash) {
-            if (!is_string($hash)) {
-                continue;
-            }
-
-            if ($hash === '') {
-                continue;
-            }
-
-            $values[] = strtolower(substr($hash, 0, 16));
-        }
+        $values = $this->phashSamplePrefixes($draft);
 
         if ($values === []) {
             return null;

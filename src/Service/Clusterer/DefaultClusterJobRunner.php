@@ -232,19 +232,7 @@ final readonly class DefaultClusterJobRunner implements ClusterJobRunnerInterfac
 
         if ($draftCount === 0) {
             if ($options->shouldReplace() && !$options->isDryRun()) {
-                $connection = $this->entityManager->getConnection();
-                $this->entityManager->beginTransaction();
-
-                try {
-                    $deleted = $this->persistence->deleteAll();
-                    $this->entityManager->commit();
-                } catch (Throwable $exception) {
-                    if ($connection->isTransactionActive()) {
-                        $this->entityManager->rollback();
-                    }
-
-                    throw $exception;
-                }
+                $deleted = $this->deleteExistingClustersTransactionally();
             }
 
             return new ClusterJobResult(
@@ -301,19 +289,7 @@ final readonly class DefaultClusterJobRunner implements ClusterJobRunnerInterfac
 
         if ($consolidatedCount === 0) {
             if ($options->shouldReplace() && !$options->isDryRun()) {
-                $connection = $this->entityManager->getConnection();
-                $this->entityManager->beginTransaction();
-
-                try {
-                    $deleted = $this->persistence->deleteAll();
-                    $this->entityManager->commit();
-                } catch (Throwable $exception) {
-                    if ($connection->isTransactionActive()) {
-                        $this->entityManager->rollback();
-                    }
-
-                    throw $exception;
-                }
+                $deleted = $this->deleteExistingClustersTransactionally();
             }
 
             $rawMemberTotal = $this->aggregateRawMemberCount($generatedDrafts);
@@ -606,6 +582,28 @@ final readonly class DefaultClusterJobRunner implements ClusterJobRunnerInterfac
     private function createUtcDateTime(int $timestamp): DateTimeImmutable
     {
         return (new DateTimeImmutable('@' . $timestamp))->setTimezone(new DateTimeZone('UTC'));
+    }
+
+    /**
+     * Clears an existing cluster set for a replacing run with no output.
+     */
+    private function deleteExistingClustersTransactionally(): int
+    {
+        $connection = $this->entityManager->getConnection();
+        $this->entityManager->beginTransaction();
+
+        try {
+            $count = $this->persistence->deleteAll();
+            $this->entityManager->commit();
+
+            return $count;
+        } catch (Throwable $exception) {
+            if ($connection->isTransactionActive()) {
+                $this->entityManager->rollback();
+            }
+
+            throw $exception;
+        }
     }
 
     /**

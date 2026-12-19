@@ -88,9 +88,7 @@ final class PolicyDrivenMemberSelectorTest extends TestCase
         self::assertSame(10, $telemetry['counts']['considered']);
         self::assertArrayHasKey('faces', $telemetry['metrics']);
 
-        $rejections = $telemetry['rejections'];
-
-        foreach ([
+        $this->assertSpacingRelaxationTelemetry($telemetry, $policy, [
             'time_gap',
             'day_quota',
             'time_slot',
@@ -99,18 +97,7 @@ final class PolicyDrivenMemberSelectorTest extends TestCase
             'scene_balance',
             'orientation_balance',
             'people_balance',
-        ] as $key) {
-            self::assertArrayHasKey($key, $rejections);
-            self::assertGreaterThanOrEqual(0, $rejections[$key]);
-        }
-
-        $expectedSpacing = max(25, (int) floor($policy->getMinSpacingSeconds() * 0.6));
-
-        self::assertGreaterThan(0, $rejections['phash_similarity']);
-        self::assertArrayHasKey('relaxations', $telemetry);
-        self::assertGreaterThanOrEqual(2, count($telemetry['relaxations']));
-        self::assertSame($expectedSpacing, $telemetry['relaxations'][1]['policy']['min_spacing_seconds']);
-        self::assertSame($expectedSpacing, $telemetry['policy']['min_spacing_seconds']);
+        ]);
         self::assertArrayHasKey('mmr', $telemetry);
         self::assertNotEmpty($telemetry['mmr']['iterations'] ?? []);
     }
@@ -785,27 +772,14 @@ final class PolicyDrivenMemberSelectorTest extends TestCase
         self::assertSame(10, $telemetry['counts']['considered']);
         self::assertArrayHasKey('faces', $telemetry['metrics']);
 
-        $rejections = $telemetry['rejections'];
-
-        foreach ([
+        $this->assertSpacingRelaxationTelemetry($telemetry, $policy, [
             'time_gap',
             'staypoint_quota',
             'phash_similarity',
             'scene_balance',
             'orientation_balance',
             'people_balance',
-        ] as $key) {
-            self::assertArrayHasKey($key, $rejections);
-            self::assertGreaterThanOrEqual(0, $rejections[$key]);
-        }
-
-        $expectedSpacing = max(25, (int) floor($policy->getMinSpacingSeconds() * 0.6));
-
-        self::assertGreaterThan(0, $rejections['phash_similarity']);
-        self::assertArrayHasKey('relaxations', $telemetry);
-        self::assertGreaterThanOrEqual(2, count($telemetry['relaxations']));
-        self::assertSame($expectedSpacing, $telemetry['relaxations'][1]['policy']['min_spacing_seconds']);
-        self::assertSame($expectedSpacing, $telemetry['policy']['min_spacing_seconds']);
+        ]);
     }
 
     #[Test]
@@ -1453,5 +1427,27 @@ final class PolicyDrivenMemberSelectorTest extends TestCase
         $media->setOrientation($size[0] === $size[1] ? 1 : ($size[0] > $size[1] ? 1 : 6));
 
         return $media;
+    }
+
+    /**
+     * @param array<string, mixed> $telemetry
+     * @param list<string>         $rejectionKeys
+     */
+    private function assertSpacingRelaxationTelemetry(array $telemetry, SelectionPolicy $policy, array $rejectionKeys): void
+    {
+        $rejections = $telemetry['rejections'];
+
+        foreach ($rejectionKeys as $key) {
+            self::assertArrayHasKey($key, $rejections);
+            self::assertGreaterThanOrEqual(0, $rejections[$key]);
+        }
+
+        $expectedSpacing = max(25, (int) floor($policy->getMinSpacingSeconds() * 0.6));
+
+        self::assertGreaterThan(0, $rejections['phash_similarity']);
+        self::assertArrayHasKey('relaxations', $telemetry);
+        self::assertGreaterThanOrEqual(2, count($telemetry['relaxations']));
+        self::assertSame($expectedSpacing, $telemetry['relaxations'][1]['policy']['min_spacing_seconds']);
+        self::assertSame($expectedSpacing, $telemetry['policy']['min_spacing_seconds']);
     }
 }

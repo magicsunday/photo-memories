@@ -17,6 +17,7 @@ use DateTimeZone;
 use MagicSunday\Memories\Clusterer\Context;
 use MagicSunday\Memories\Clusterer\PanoramaClusterStrategy;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Test\Support\Fixtures\FlaggedPanoramaFixtures;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -24,6 +25,8 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(PanoramaClusterStrategy::class)]
 final class PanoramaClusterStrategyTest extends TestCase
 {
+    use FlaggedPanoramaFixtures;
+
     #[Test]
     public function clustersWidePanoramas(): void
     {
@@ -136,25 +139,6 @@ final class PanoramaClusterStrategyTest extends TestCase
             configure: static function (Media $media): void {
                 $media->setWidth(2000);
                 $media->setHeight(1500);
-            },
-        );
-    }
-
-    private function createFlaggedPanorama(
-        int $id,
-        DateTimeImmutable $takenAt,
-        bool $flag,
-        int $width,
-        int $height,
-    ): Media {
-        return $this->makeMediaFixture(
-            id: $id,
-            filename: sprintf('flagged-%d.jpg', $id),
-            takenAt: $takenAt,
-            configure: static function (Media $media) use ($flag, $width, $height): void {
-                $media->setWidth($width);
-                $media->setHeight($height);
-                $media->setIsPanorama($flag);
             },
         );
     }

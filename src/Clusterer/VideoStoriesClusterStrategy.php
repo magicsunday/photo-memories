@@ -153,24 +153,7 @@ final readonly class VideoStoriesClusterStrategy implements ClusterStrategyInter
                 $params['video_stabilized_count'] = $videoStabilizedCount;
             }
 
-            $tags = $this->collectDominantTags($members);
-
-            if ($tags !== []) {
-                $params = [...$params, ...$tags];
-            }
-
-            $qualityParams = $this->qualityAggregator->buildParams($members);
-
-            foreach ($qualityParams as $qualityKey => $qualityValue) {
-                if ($qualityValue !== null) {
-                    $params[$qualityKey] = $qualityValue;
-                }
-            }
-
-            $peopleParams = $this->buildPeopleParams($members);
-            $params       = [...$params, ...$peopleParams];
-
-            $params = $this->appendLocationMetadata($members, $params);
+            $params = $this->enrichEventDraftParams($members, $params, $this->qualityAggregator);
 
             $deviceSummary = $this->deviceAggregator->summarize($members);
 

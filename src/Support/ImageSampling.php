@@ -48,6 +48,29 @@ final class ImageSampling
     }
 
     /**
+     * Select a temporary video poster or a still image, without taking ownership of either path.
+     *
+     * @param callable(string): (string|null) $createPoster
+     * @param callable(): (string|null)       $preferredStill
+     *
+     * @return array{sourcePath: string, posterPath: string|null}|null
+     */
+    public static function selectInput(
+        string $filepath,
+        bool $usePoster,
+        callable $createPoster,
+        callable $preferredStill,
+    ): ?array {
+        if ($usePoster) {
+            $poster = $createPoster($filepath);
+
+            return $poster === null ? null : ['sourcePath' => $poster, 'posterPath' => $poster];
+        }
+
+        return ['sourcePath' => $preferredStill() ?? $filepath, 'posterPath' => null];
+    }
+
+    /**
      * @param array<int, array<int, array{0: float, 1: float, 2: float}>> $rgbMatrix
      *
      * @return array<int, array<int, float>>

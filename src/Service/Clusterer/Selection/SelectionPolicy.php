@@ -213,6 +213,36 @@ final readonly class SelectionPolicy
         return $this->qualityFloor;
     }
 
+    /**
+     * Shared ordered limits for curation summaries and selection diagnostics.
+     *
+     * @return array{
+     *     target_total: int,
+     *     minimum_total: int,
+     *     max_per_day: int|null,
+     *     time_slot_hours: float|null,
+     *     min_spacing_seconds: int,
+     *     phash_min_hamming: int,
+     *     max_per_staypoint: int|null,
+     *     relaxed_max_per_staypoint: int|null,
+     *     quality_floor: float
+     * }
+     */
+    public function selectionLimitsSnapshot(): array
+    {
+        return [
+            'target_total'              => $this->targetTotal,
+            'minimum_total'             => $this->minimumTotal,
+            'max_per_day'               => $this->maxPerDay,
+            'time_slot_hours'           => $this->timeSlotHours,
+            'min_spacing_seconds'       => $this->minSpacingSeconds,
+            'phash_min_hamming'         => $this->phashMinHamming,
+            'max_per_staypoint'         => $this->maxPerStaypoint,
+            'relaxed_max_per_staypoint' => $this->relaxedMaxPerStaypoint,
+            'quality_floor'             => $this->qualityFloor,
+        ];
+    }
+
     public function getVideoBonus(): float
     {
         return $this->videoBonus;

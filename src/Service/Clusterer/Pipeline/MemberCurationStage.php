@@ -746,18 +746,10 @@ final readonly class MemberCurationStage implements ClusterConsolidationStageInt
     private function summarizePolicy(SelectionPolicy $policy): array
     {
         $details = [
-            'profile'                   => $policy->getProfileKey(),
-            'target_total'              => $policy->getTargetTotal(),
-            'minimum_total'             => $policy->getMinimumTotal(),
-            'max_per_day'               => $policy->getMaxPerDay(),
-            'time_slot_hours'           => $policy->getTimeSlotHours(),
-            'min_spacing_seconds'       => $policy->getMinSpacingSeconds(),
-            'phash_min_hamming'         => $policy->getPhashMinHamming(),
-            'max_per_staypoint'         => $policy->getMaxPerStaypoint(),
-            'relaxed_max_per_staypoint' => $policy->getRelaxedMaxPerStaypoint(),
-            'quality_floor'             => $policy->getQualityFloor(),
-            'core_day_bonus'            => $policy->getCoreDayBonus(),
-            'peripheral_day_penalty'    => $policy->getPeripheralDayPenalty(),
+            'profile' => $policy->getProfileKey(),
+            ...$policy->selectionLimitsSnapshot(),
+            'core_day_bonus'         => $policy->getCoreDayBonus(),
+            'peripheral_day_penalty' => $policy->getPeripheralDayPenalty(),
         ];
 
         $metadata = $policy->getMetadata();

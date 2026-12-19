@@ -19,6 +19,7 @@ use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
 use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
 use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Clusterer\PoiDraftParams;
 use MagicSunday\Memories\Utility\LocationHelper;
 use MagicSunday\Memories\Utility\MediaMath;
 
@@ -142,21 +143,7 @@ final readonly class SignificantPlaceClusterStrategy implements ClusterStrategyI
 
             $poi = $this->locHelper->majorityPoiContext($list);
 
-            if ($poi !== null) {
-                $params['poi_label'] = $poi['label'];
-
-                if ($poi['categoryKey'] !== null) {
-                    $params['poi_category_key'] = $poi['categoryKey'];
-                }
-
-                if ($poi['categoryValue'] !== null) {
-                    $params['poi_category_value'] = $poi['categoryValue'];
-                }
-
-                if ($poi['tags'] !== []) {
-                    $params['poi_tags'] = $poi['tags'];
-                }
-            }
+            $params = PoiDraftParams::append($params, $poi);
 
             $tagMetadata = $this->collectDominantTags($list);
             $sceneTags   = $tagMetadata['scene_tags'] ?? null;

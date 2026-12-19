@@ -20,22 +20,12 @@ use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Clusterer\Context;
 use MagicSunday\Memories\Clusterer\Contract\DaySummaryBuilderInterface;
 use MagicSunday\Memories\Clusterer\Contract\VacationSegmentAssemblerInterface;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\AwayFlagStage;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\DensityStage;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\GpsMetricsStage;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\InitializationStage;
-use MagicSunday\Memories\Clusterer\DefaultDaySummaryBuilder;
 use MagicSunday\Memories\Clusterer\DefaultHomeLocator;
 use MagicSunday\Memories\Clusterer\DefaultVacationSegmentAssembler;
 use MagicSunday\Memories\Clusterer\Selection\SelectionProfileProvider;
 use MagicSunday\Memories\Clusterer\Selection\VacationSelectionOptions;
-use MagicSunday\Memories\Clusterer\Service\BaseLocationResolver;
-use MagicSunday\Memories\Clusterer\Service\GeoDbscanHelper;
-use MagicSunday\Memories\Clusterer\Service\PoiClassifier;
 use MagicSunday\Memories\Clusterer\Service\RunDetector;
-use MagicSunday\Memories\Clusterer\Service\StaypointDetector;
 use MagicSunday\Memories\Clusterer\Service\StaypointIndex;
-use MagicSunday\Memories\Clusterer\Service\TimezoneResolver;
 use MagicSunday\Memories\Clusterer\Service\TransportDayExtender;
 use MagicSunday\Memories\Clusterer\Service\VacationScoreCalculator;
 use MagicSunday\Memories\Clusterer\VacationClusterStrategy;
@@ -56,6 +46,7 @@ use MagicSunday\Memories\Service\Clusterer\Title\StoryTitleBuilder;
 use MagicSunday\Memories\Service\Feed\CoverPickerInterface;
 use MagicSunday\Memories\Test\Support\Fixtures\FixedHomeLocator;
 use MagicSunday\Memories\Test\Support\Fixtures\LocalTimezonePhotoFixtures;
+use MagicSunday\Memories\Test\Support\Fixtures\VacationDaySummaryBuilderFixture;
 use MagicSunday\Memories\Test\TestCase;
 use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\FixedDaySummaryBuilder;
 use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\RecordingMonitoringEmitter;
@@ -866,19 +857,7 @@ final class VacationClusterStrategyTest extends TestCase
         /** @var array<string, array{localTimezoneIdentifier:string,localTimezoneOffset:int|null,photoCount:int}> $days */
         $days = $builder->buildDaySummaries($items, $home);
 
-        self::assertArrayHasKey('2024-02-10', $days);
-        self::assertArrayHasKey('2024-02-11', $days);
-        self::assertArrayHasKey('2024-02-15', $days);
-
-        self::assertSame('-05:00', $days['2024-02-10']['localTimezoneIdentifier']);
-        self::assertSame(-300, $days['2024-02-10']['localTimezoneOffset']);
-        self::assertSame(1, $days['2024-02-10']['photoCount']);
-
-        self::assertSame('-05:00', $days['2024-02-11']['localTimezoneIdentifier']);
-        self::assertSame(-300, $days['2024-02-11']['localTimezoneOffset']);
-
-        self::assertSame('Asia/Tokyo', $days['2024-02-15']['localTimezoneIdentifier']);
-        self::assertSame(540, $days['2024-02-15']['localTimezoneOffset']);
+        $this->assertLocalTimezonePhotoGrouping($days);
     }
 
     #[Test]
@@ -1837,13 +1816,7 @@ final class VacationClusterStrategyTest extends TestCase
             homeRadiusKm: $homeRadiusKm,
         );
 
-        $timezoneResolver = new TimezoneResolver($timezone);
-        $dayBuilder       = new DefaultDaySummaryBuilder([
-            new InitializationStage($timezoneResolver, new PoiClassifier(), $timezone),
-            new GpsMetricsStage(new GeoDbscanHelper(), new StaypointDetector(), $gpsOutlierRadiusKm, $gpsOutlierMinSamples, $minItemsPerDay),
-            new DensityStage(),
-            new AwayFlagStage($timezoneResolver, new BaseLocationResolver()),
-        ]);
+        $dayBuilder = VacationDaySummaryBuilderFixture::create($timezone, $gpsOutlierRadiusKm, $gpsOutlierMinSamples, $minItemsPerDay);
 
         $transportExtender = new TransportDayExtender();
         $runDetector       = new RunDetector(

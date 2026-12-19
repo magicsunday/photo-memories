@@ -31,7 +31,6 @@ use function dechex;
 use function floor;
 use function hex2bin;
 use function is_file;
-use function is_string;
 use function max;
 use function min;
 use function sort;
@@ -81,24 +80,19 @@ final readonly class PerceptualHashExtractor implements SingleMetadataExtractorI
 
     public function extract(string $filepath, Media $media): Media
     {
-        $sourcePath = $filepath;
-        $posterPath = null;
+        $input = ImageSampling::selectInput(
+            $filepath,
+            $media->isVideo() || MimeType::isVideo($media->getMime()),
+            $this->posterFrames->createPosterFrame(...),
+            static fn (): ?string => ImageSampling::resolveSource($media->getThumbnails(), $media->getPath()),
+        );
 
-        if ($media->isVideo() || MimeType::isVideo($media->getMime())) {
-            $posterPath = $this->posterFrames->createPosterFrame($filepath);
-
-            if (!is_string($posterPath) || !is_file($posterPath)) {
-                return $media;
-            }
-
-            $sourcePath = $posterPath;
-        } else {
-            $resolved = ImageSampling::resolveSource($media->getThumbnails(), $media->getPath());
-
-            if (is_string($resolved)) {
-                $sourcePath = $resolved;
-            }
+        if ($input === null || ($input['posterPath'] !== null && !is_file($input['posterPath']))) {
+            return $media;
         }
+
+        $sourcePath = $input['sourcePath'];
+        $posterPath = $input['posterPath'];
 
         if (!is_file($sourcePath)) {
             $this->posterFrames->cleanupPosterFrame($posterPath);

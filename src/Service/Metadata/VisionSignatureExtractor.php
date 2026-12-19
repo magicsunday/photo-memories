@@ -26,7 +26,6 @@ use function cos;
 use function count;
 use function in_array;
 use function is_file;
-use function is_string;
 use function log;
 use function max;
 use function min;
@@ -63,24 +62,19 @@ final readonly class VisionSignatureExtractor implements SingleMetadataExtractor
             return $media;
         }
 
-        $sourcePath = $filepath;
-        $posterPath = null;
+        $input = ImageSampling::selectInput(
+            $filepath,
+            $media->isVideo() || MimeType::isVideo($media->getMime()),
+            $this->posterFrames->createPosterFrame(...),
+            static fn (): ?string => ImageSampling::resolveSource($media->getThumbnails(), $media->getPath()),
+        );
 
-        if ($media->isVideo() || MimeType::isVideo($media->getMime())) {
-            $posterPath = $this->posterFrames->createPosterFrame($filepath);
-
-            if ($posterPath === null) {
-                return $media;
-            }
-
-            $sourcePath = $posterPath;
-        } else {
-            $resolved = ImageSampling::resolveSource($media->getThumbnails(), $media->getPath());
-
-            if (is_string($resolved)) {
-                $sourcePath = $resolved;
-            }
+        if ($input === null) {
+            return $media;
         }
+
+        $sourcePath = $input['sourcePath'];
+        $posterPath = $input['posterPath'];
 
         if (!is_file($sourcePath)) {
             $this->posterFrames->cleanupPosterFrame($posterPath);

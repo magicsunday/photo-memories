@@ -32,44 +32,10 @@ final class FilterNormalizationStageTest extends TestCase
             minValidYear: 2000,
         );
 
-        $validTime  = (new DateTimeImmutable('2005-01-01'))->getTimestamp();
-        $validDraft = $this->createDraft(
-            'primary',
-            0.6,
-            [1, 2, 3],
-            ['time_range' => ['from' => $validTime, 'to' => $validTime + 10]],
-        );
-        $tooSmall = $this->createDraft(
-            'primary',
-            0.8,
-            [4],
-            ['time_range' => ['from' => $validTime, 'to' => $validTime + 10]],
-        );
-        $tooLowScore = $this->createDraft(
-            'primary',
-            0.3,
-            [5, 6],
-            ['time_range' => ['from' => $validTime, 'to' => $validTime + 10]],
-        );
-        $invalidTime = $this->createDraft(
-            'primary',
-            0.7,
-            [7, 8],
-            ['time_range' => ['from' => 0, 'to' => 0]],
-        );
-        $missingTime = $this->createDraft('primary', 0.7, [9, 10]);
+        $drafts = $this->filterDrafts();
+        $result = $stage->process($drafts);
 
-        $result = $stage->process([
-            $validDraft,
-            $tooSmall,
-            $tooLowScore,
-            $invalidTime,
-            $missingTime,
-        ]);
-
-        self::assertSame([
-            $validDraft,
-        ], $result);
+        self::assertSame([$drafts[0]], $result);
     }
 
     #[Test]
@@ -84,40 +50,7 @@ final class FilterNormalizationStageTest extends TestCase
             monitoringEmitter: $emitter,
         );
 
-        $validTime  = (new DateTimeImmutable('2005-01-01'))->getTimestamp();
-        $validDraft = $this->createDraft(
-            'primary',
-            0.6,
-            [1, 2, 3],
-            ['time_range' => ['from' => $validTime, 'to' => $validTime + 10]],
-        );
-        $tooSmall = $this->createDraft(
-            'primary',
-            0.8,
-            [4],
-            ['time_range' => ['from' => $validTime, 'to' => $validTime + 10]],
-        );
-        $tooLowScore = $this->createDraft(
-            'primary',
-            0.3,
-            [5, 6],
-            ['time_range' => ['from' => $validTime, 'to' => $validTime + 10]],
-        );
-        $invalidTime = $this->createDraft(
-            'primary',
-            0.7,
-            [7, 8],
-            ['time_range' => ['from' => 0, 'to' => 0]],
-        );
-        $missingTime = $this->createDraft('primary', 0.7, [9, 10]);
-
-        $stage->process([
-            $validDraft,
-            $tooSmall,
-            $tooLowScore,
-            $invalidTime,
-            $missingTime,
-        ]);
+        $stage->process($this->filterDrafts());
 
         self::assertCount(2, $emitter->events);
         $start = $emitter->events[0];
@@ -136,6 +69,49 @@ final class FilterNormalizationStageTest extends TestCase
         self::assertSame(2, $completed['context']['dropped_invalid_time']);
         self::assertSame(1, $completed['context']['dropped_below_min_size']);
         self::assertSame(1, $completed['context']['dropped_below_min_score']);
+    }
+
+    /**
+     * Both tests exercise one accepted draft and one draft for each rejection condition.
+     *
+     * @return non-empty-list<ClusterDraft>
+     */
+    private function filterDrafts(): array
+    {
+        $validTime  = (new DateTimeImmutable('2005-01-01'))->getTimestamp();
+        $validDraft = $this->createDraft(
+            'primary',
+            0.6,
+            [1, 2, 3],
+            ['time_range' => ['from' => $validTime, 'to' => $validTime + 10]],
+        );
+        $tooSmall = $this->createDraft(
+            'primary',
+            0.8,
+            [4],
+            ['time_range' => ['from' => $validTime, 'to' => $validTime + 10]],
+        );
+        $tooLowScore = $this->createDraft(
+            'primary',
+            0.3,
+            [5, 6],
+            ['time_range' => ['from' => $validTime, 'to' => $validTime + 10]],
+        );
+        $invalidTime = $this->createDraft(
+            'primary',
+            0.7,
+            [7, 8],
+            ['time_range' => ['from' => 0, 'to' => 0]],
+        );
+        $missingTime = $this->createDraft('primary', 0.7, [9, 10]);
+
+        return [
+            $validDraft,
+            $tooSmall,
+            $tooLowScore,
+            $invalidTime,
+            $missingTime,
+        ];
     }
 
     /**

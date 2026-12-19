@@ -86,4 +86,24 @@ trait LocalTimezonePhotoFixtures
 
         return [$items, $home];
     }
+
+    /**
+     * @param array<string, array{localTimezoneIdentifier: string, localTimezoneOffset: int|null, photoCount: int}> $days
+     */
+    private function assertLocalTimezonePhotoGrouping(array $days): void
+    {
+        self::assertArrayHasKey('2024-02-10', $days);
+        self::assertArrayHasKey('2024-02-11', $days);
+        self::assertArrayHasKey('2024-02-15', $days);
+
+        self::assertSame('-05:00', $days['2024-02-10']['localTimezoneIdentifier']);
+        self::assertSame(-300, $days['2024-02-10']['localTimezoneOffset']);
+        self::assertSame(1, $days['2024-02-10']['photoCount']);
+
+        self::assertSame('-05:00', $days['2024-02-11']['localTimezoneIdentifier']);
+        self::assertSame(-300, $days['2024-02-11']['localTimezoneOffset']);
+
+        self::assertSame('Asia/Tokyo', $days['2024-02-15']['localTimezoneIdentifier']);
+        self::assertSame(540, $days['2024-02-15']['localTimezoneOffset']);
+    }
 }

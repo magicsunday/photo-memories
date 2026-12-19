@@ -14,6 +14,7 @@ namespace MagicSunday\Memories\Test\Unit\Service\Clusterer\Title;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Service\Clusterer\Title\RouteSummarizer;
 use MagicSunday\Memories\Service\Clusterer\Title\RouteSummary;
+use MagicSunday\Memories\Test\Support\Fixtures\RouteWaypointFixture;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -36,50 +37,10 @@ final class RouteSummarizerTest extends TestCase
                     'to'   => 0,
                 ],
                 'travel_waypoints' => [
-                    [
-                        'label'         => 'Alpha',
-                        'city'          => 'Alpha',
-                        'region'        => null,
-                        'country'       => null,
-                        'countryCode'   => null,
-                        'count'         => 6,
-                        'first_seen_at' => 100,
-                        'lat'           => 0.0,
-                        'lon'           => 0.0,
-                    ],
-                    [
-                        'label'         => 'Beta',
-                        'city'          => 'Beta',
-                        'region'        => null,
-                        'country'       => null,
-                        'countryCode'   => null,
-                        'count'         => 4,
-                        'first_seen_at' => 200,
-                        'lat'           => 0.0,
-                        'lon'           => 1.0,
-                    ],
-                    [
-                        'label'         => 'Gamma',
-                        'city'          => 'Gamma',
-                        'region'        => null,
-                        'country'       => null,
-                        'countryCode'   => null,
-                        'count'         => 3,
-                        'first_seen_at' => 300,
-                        'lat'           => 1.0,
-                        'lon'           => 1.0,
-                    ],
-                    [
-                        'label'         => 'Alpha',
-                        'city'          => 'Alpha',
-                        'region'        => null,
-                        'country'       => null,
-                        'countryCode'   => null,
-                        'count'         => 1,
-                        'first_seen_at' => 400,
-                        'lat'           => 0.0,
-                        'lon'           => 0.0,
-                    ],
+                    RouteWaypointFixture::city('Alpha', 6, 100, 0.0, 0.0),
+                    RouteWaypointFixture::city('Beta', 4, 200, 0.0, 1.0),
+                    RouteWaypointFixture::city('Gamma', 3, 300, 1.0, 1.0),
+                    RouteWaypointFixture::city('Alpha', 1, 400, 0.0, 0.0),
                 ],
             ],
             centroid: ['lat' => 0.0, 'lon' => 0.0],
@@ -106,28 +67,8 @@ final class RouteSummarizerTest extends TestCase
             algorithm: 'vacation',
             params: [
                 'travel_waypoints' => [
-                    [
-                        'label'         => 'Alpha',
-                        'city'          => 'Alpha',
-                        'region'        => null,
-                        'country'       => null,
-                        'countryCode'   => null,
-                        'count'         => 2,
-                        'first_seen_at' => 100,
-                        'lat'           => 0.0,
-                        'lon'           => 0.0,
-                    ],
-                    [
-                        'label'         => 'Beta',
-                        'city'          => 'Beta',
-                        'region'        => null,
-                        'country'       => null,
-                        'countryCode'   => null,
-                        'count'         => 1,
-                        'first_seen_at' => 200,
-                        'lat'           => 0.0,
-                        'lon'           => 1.0,
-                    ],
+                    RouteWaypointFixture::city('Alpha', 2, 100, 0.0, 0.0),
+                    RouteWaypointFixture::city('Beta', 1, 200, 0.0, 1.0),
                 ],
             ],
             centroid: ['lat' => 0.0, 'lon' => 0.0],

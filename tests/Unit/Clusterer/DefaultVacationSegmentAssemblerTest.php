@@ -17,23 +17,13 @@ use DateTimeZone;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Clusterer\Contract\VacationRunDetectorInterface;
 use MagicSunday\Memories\Clusterer\Contract\VacationScoreCalculatorInterface;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\AwayFlagStage;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\CohortPresenceStage;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\DensityStage;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\GpsMetricsStage;
-use MagicSunday\Memories\Clusterer\DaySummaryStage\InitializationStage;
 use MagicSunday\Memories\Clusterer\DefaultDaySummaryBuilder;
 use MagicSunday\Memories\Clusterer\DefaultHomeLocator;
 use MagicSunday\Memories\Clusterer\DefaultVacationSegmentAssembler;
 use MagicSunday\Memories\Clusterer\Selection\SelectionProfileProvider;
 use MagicSunday\Memories\Clusterer\Selection\VacationSelectionOptions;
-use MagicSunday\Memories\Clusterer\Service\BaseLocationResolver;
-use MagicSunday\Memories\Clusterer\Service\GeoDbscanHelper;
-use MagicSunday\Memories\Clusterer\Service\PoiClassifier;
 use MagicSunday\Memories\Clusterer\Service\RunDetector;
-use MagicSunday\Memories\Clusterer\Service\StaypointDetector;
 use MagicSunday\Memories\Clusterer\Service\StaypointIndex;
-use MagicSunday\Memories\Clusterer\Service\TimezoneResolver;
 use MagicSunday\Memories\Clusterer\Service\TransportDayExtender;
 use MagicSunday\Memories\Clusterer\Service\VacationScoreCalculator;
 use MagicSunday\Memories\Entity\Location;
@@ -42,6 +32,7 @@ use MagicSunday\Memories\Service\Clusterer\Scoring\NullHolidayResolver;
 use MagicSunday\Memories\Service\Clusterer\Title\LocalizedDateFormatter;
 use MagicSunday\Memories\Service\Clusterer\Title\RouteSummarizer;
 use MagicSunday\Memories\Service\Clusterer\Title\StoryTitleBuilder;
+use MagicSunday\Memories\Test\Support\Fixtures\VacationDaySummaryBuilderFixture;
 use MagicSunday\Memories\Test\TestCase;
 use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\VacationTestMemberSelector;
 use MagicSunday\Memories\Utility\LocationHelper;
@@ -54,52 +45,7 @@ final class DefaultVacationSegmentAssemblerTest extends TestCase
     #[Test]
     public function detectSegmentsMergesDstTransitionDays(): void
     {
-        $locationHelper = LocationHelper::createDefault();
-        $homeLocator    = new DefaultHomeLocator(
-            timezone: 'Europe/Berlin',
-            defaultHomeRadiusKm: 12.0,
-            homeLat: 52.5200,
-            homeLon: 13.4050,
-            homeRadiusKm: 12.0,
-        );
-
-        $timezoneResolver = new TimezoneResolver('Europe/Berlin');
-        $dayBuilder       = new DefaultDaySummaryBuilder([
-            new InitializationStage($timezoneResolver, new PoiClassifier(), 'Europe/Berlin'),
-            new CohortPresenceStage(),
-            new GpsMetricsStage(new GeoDbscanHelper(), new StaypointDetector(), 1.0, 3, 2),
-            new DensityStage(),
-            new AwayFlagStage($timezoneResolver, new BaseLocationResolver()),
-        ]);
-
-        $transportExtender = new TransportDayExtender();
-        $runDetector       = new RunDetector(
-            transportDayExtender: $transportExtender,
-            minAwayDistanceKm: 80.0,
-            minItemsPerDay: 2,
-        );
-        $selectionOptions  = new VacationSelectionOptions(targetTotal: 24, maxPerDay: 6);
-        $selectionProfiles = new SelectionProfileProvider($selectionOptions, 'vacation');
-        $routeSummarizer   = new RouteSummarizer();
-        $dateFormatter     = new LocalizedDateFormatter();
-        $storyTitleBuilder = new StoryTitleBuilder($routeSummarizer, $dateFormatter);
-
-        $scoreCalculator = new VacationScoreCalculator(
-            locationHelper: $locationHelper,
-            memberSelector: new VacationTestMemberSelector(),
-            selectionProfiles: $selectionProfiles,
-            storyTitleBuilder: $storyTitleBuilder,
-            holidayResolver: new NullHolidayResolver(),
-            timezone: 'Europe/Berlin',
-            movementThresholdKm: 25.0,
-            minAwayDays: 2,
-            minItemsPerDay: 4,
-            minimumMemberFloor: 0,
-            referenceDate: new DateTimeImmutable('2024-08-15 00:00:00', new DateTimeZone('Europe/Berlin')),
-            enforceDynamicMinimum: false,
-        );
-
-        $assembler = new DefaultVacationSegmentAssembler($runDetector, $scoreCalculator, $storyTitleBuilder);
+        [$homeLocator, $dayBuilder, $assembler] = $this->makeSegmentFixture(new DateTimeImmutable('2024-08-15 00:00:00', new DateTimeZone('Europe/Berlin')));
 
         $tripLocation = $this->makeLocation('trip-lisbon', 'Lisboa, Portugal', 38.7223, -9.1393, country: 'Portugal', configure: static function (Location $loc): void {
             $loc->setCategory('tourism');
@@ -170,51 +116,7 @@ final class DefaultVacationSegmentAssemblerTest extends TestCase
     #[Test]
     public function detectSegmentsKeepsRunIntactAcrossStaypointGap(): void
     {
-        $locationHelper = LocationHelper::createDefault();
-        $homeLocator    = new DefaultHomeLocator(
-            timezone: 'Europe/Berlin',
-            defaultHomeRadiusKm: 12.0,
-            homeLat: 52.5200,
-            homeLon: 13.4050,
-            homeRadiusKm: 12.0,
-        );
-
-        $timezoneResolver = new TimezoneResolver('Europe/Berlin');
-        $dayBuilder       = new DefaultDaySummaryBuilder([
-            new InitializationStage($timezoneResolver, new PoiClassifier(), 'Europe/Berlin'),
-            new CohortPresenceStage(),
-            new GpsMetricsStage(new GeoDbscanHelper(), new StaypointDetector(), 1.0, 3, 2),
-            new DensityStage(),
-            new AwayFlagStage($timezoneResolver, new BaseLocationResolver()),
-        ]);
-
-        $transportExtender = new TransportDayExtender();
-        $runDetector       = new RunDetector(
-            transportDayExtender: $transportExtender,
-            minAwayDistanceKm: 80.0,
-            minItemsPerDay: 2,
-        );
-        $selectionOptions  = new VacationSelectionOptions(targetTotal: 24, maxPerDay: 6);
-        $selectionProfiles = new SelectionProfileProvider($selectionOptions, 'vacation');
-        $routeSummarizer   = new RouteSummarizer();
-        $dateFormatter     = new LocalizedDateFormatter();
-        $storyTitleBuilder = new StoryTitleBuilder($routeSummarizer, $dateFormatter);
-
-        $scoreCalculator = new VacationScoreCalculator(
-            locationHelper: $locationHelper,
-            memberSelector: new VacationTestMemberSelector(),
-            selectionProfiles: $selectionProfiles,
-            storyTitleBuilder: $storyTitleBuilder,
-            holidayResolver: new NullHolidayResolver(),
-            timezone: 'Europe/Berlin',
-            movementThresholdKm: 25.0,
-            minAwayDays: 2,
-            minItemsPerDay: 4,
-            minimumMemberFloor: 0,
-            enforceDynamicMinimum: false,
-        );
-
-        $assembler = new DefaultVacationSegmentAssembler($runDetector, $scoreCalculator, $storyTitleBuilder);
+        [$homeLocator, $dayBuilder, $assembler] = $this->makeSegmentFixture();
 
         $tripLocation = $this->makeLocation('trip-dresden', 'Dresden, Deutschland', 51.0504, 13.7373, country: 'Germany', configure: static function (Location $loc): void {
             $loc->setCategory('tourism');
@@ -494,5 +396,51 @@ final class DefaultVacationSegmentAssemblerTest extends TestCase
         self::assertEqualsWithDelta(0.8, $context['2024-07-02']['metrics']['travel_score'], 0.001);
         self::assertEqualsWithDelta(0.04, $context['2024-07-01']['metrics']['travel_score'], 0.001);
         self::assertEqualsWithDelta(0.02, $context['2024-07-03']['metrics']['travel_score'], 0.001);
+    }
+
+    /** @return array{DefaultHomeLocator, DefaultDaySummaryBuilder, DefaultVacationSegmentAssembler} */
+    private function makeSegmentFixture(?DateTimeImmutable $referenceDate = null): array
+    {
+        $locationHelper = LocationHelper::createDefault();
+        $homeLocator    = new DefaultHomeLocator(
+            timezone: 'Europe/Berlin',
+            defaultHomeRadiusKm: 12.0,
+            homeLat: 52.5200,
+            homeLon: 13.4050,
+            homeRadiusKm: 12.0,
+        );
+
+        $dayBuilder = VacationDaySummaryBuilderFixture::create('Europe/Berlin', 1.0, 3, 2, includeCohortPresence: true);
+
+        $transportExtender = new TransportDayExtender();
+        $runDetector       = new RunDetector(
+            transportDayExtender: $transportExtender,
+            minAwayDistanceKm: 80.0,
+            minItemsPerDay: 2,
+        );
+        $selectionOptions  = new VacationSelectionOptions(targetTotal: 24, maxPerDay: 6);
+        $selectionProfiles = new SelectionProfileProvider($selectionOptions, 'vacation');
+        $routeSummarizer   = new RouteSummarizer();
+        $dateFormatter     = new LocalizedDateFormatter();
+        $storyTitleBuilder = new StoryTitleBuilder($routeSummarizer, $dateFormatter);
+
+        $scoreCalculator = new VacationScoreCalculator(
+            locationHelper: $locationHelper,
+            memberSelector: new VacationTestMemberSelector(),
+            selectionProfiles: $selectionProfiles,
+            storyTitleBuilder: $storyTitleBuilder,
+            holidayResolver: new NullHolidayResolver(),
+            timezone: 'Europe/Berlin',
+            movementThresholdKm: 25.0,
+            minAwayDays: 2,
+            minItemsPerDay: 4,
+            minimumMemberFloor: 0,
+            referenceDate: $referenceDate,
+            enforceDynamicMinimum: false,
+        );
+
+        $assembler = new DefaultVacationSegmentAssembler($runDetector, $scoreCalculator, $storyTitleBuilder);
+
+        return [$homeLocator, $dayBuilder, $assembler];
     }
 }

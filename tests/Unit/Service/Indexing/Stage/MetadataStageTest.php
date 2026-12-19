@@ -45,30 +45,14 @@ final class MetadataStageTest extends TestCase
             ->with('/library/image.jpg', $media)
             ->willReturnCallback(static fn (string $file, Media $entity): Media => $entity);
 
-        $xmp             = $this->createRejectingExtractor();
-        $fileStat        = $this->createRejectingExtractor();
-        $filenameKeyword = $this->createRejectingExtractor();
-        $appleHeuristics = $this->createRejectingExtractor();
-        $ffprobe         = $this->createRejectingExtractor();
-
-        $stage  = new MetadataStage($exif, $xmp, $fileStat, $filenameKeyword, $appleHeuristics, $ffprobe);
+        $stage  = $this->stageWithOnlyPrimaryExtractor($exif);
         $output = new BufferedOutput();
 
-        $context = MediaIngestionContext::create(
-            '/library/image.jpg',
-            false,
-            false,
-            false,
-            false,
-            $output,
-        )->withMedia($media);
+        $context = $this->createContext($media, $output);
 
         $result = $stage->process($context);
 
-        self::assertSame($media, $result->getMedia());
-        self::assertSame(MetadataFeatureVersion::PIPELINE_VERSION, $media->getFeatureVersion());
-        self::assertInstanceOf(DateTimeImmutable::class, $media->getIndexedAt());
-        self::assertNull($media->getIndexLog());
+        $this->assertIndexedWithoutWarnings($media, $result);
     }
 
     #[Test]
@@ -97,14 +81,7 @@ final class MetadataStageTest extends TestCase
         $stage  = new MetadataStage($extractor, $xmp, $fileStat, $filenameKeyword, $appleHeuristics, $ffprobe);
         $output = new BufferedOutput();
 
-        $context = MediaIngestionContext::create(
-            '/library/broken.jpg',
-            false,
-            false,
-            false,
-            false,
-            $output,
-        )->withMedia($media);
+        $context = $this->createContext($media, $output);
 
         $result = $stage->process($context);
 
@@ -144,14 +121,7 @@ final class MetadataStageTest extends TestCase
         $stage  = new MetadataStage(...$extractors);
         $output = new BufferedOutput();
 
-        $context = MediaIngestionContext::create(
-            '/library/already-indexed.jpg',
-            false,
-            false,
-            false,
-            false,
-            $output,
-        )->withMedia($media);
+        $context = $this->createContext($media, $output);
 
         $result = $stage->process($context);
 
@@ -181,23 +151,10 @@ final class MetadataStageTest extends TestCase
             ->method('extract')
             ->willReturnCallback(static fn (string $file, Media $entity): Media => $entity);
 
-        $xmp             = $this->createRejectingExtractor();
-        $fileStat        = $this->createRejectingExtractor();
-        $filenameKeyword = $this->createRejectingExtractor();
-        $appleHeuristics = $this->createRejectingExtractor();
-        $ffprobe         = $this->createRejectingExtractor();
-
-        $stage  = new MetadataStage($extractor, $xmp, $fileStat, $filenameKeyword, $appleHeuristics, $ffprobe);
+        $stage  = $this->stageWithOnlyPrimaryExtractor($extractor);
         $output = new BufferedOutput();
 
-        $context = MediaIngestionContext::create(
-            '/library/force.jpg',
-            true,
-            false,
-            false,
-            false,
-            $output,
-        )->withMedia($media);
+        $context = $this->createContext($media, $output, force: true);
 
         $result = $stage->process($context);
 
@@ -230,26 +187,35 @@ final class MetadataStageTest extends TestCase
                 return $entity;
             });
 
-        $xmp             = $this->createRejectingExtractor();
-        $fileStat        = $this->createRejectingExtractor();
-        $filenameKeyword = $this->createRejectingExtractor();
-        $appleHeuristics = $this->createRejectingExtractor();
-        $ffprobe         = $this->createRejectingExtractor();
-
-        $stage  = new MetadataStage($extractor, $xmp, $fileStat, $filenameKeyword, $appleHeuristics, $ffprobe);
+        $stage  = $this->stageWithOnlyPrimaryExtractor($extractor);
         $output = new BufferedOutput();
 
-        $context = MediaIngestionContext::create(
-            '/library/warn.jpg',
-            false,
-            false,
-            false,
-            false,
-            $output,
-        )->withMedia($media);
+        $context = $this->createContext($media, $output);
 
         $result = $stage->process($context);
 
+        $this->assertIndexedWithoutWarnings($media, $result);
+    }
+
+    private function stageWithOnlyPrimaryExtractor(SingleMetadataExtractorInterface $primary): MetadataStage
+    {
+        return new MetadataStage(
+            $primary,
+            $this->createRejectingExtractor(),
+            $this->createRejectingExtractor(),
+            $this->createRejectingExtractor(),
+            $this->createRejectingExtractor(),
+            $this->createRejectingExtractor(),
+        );
+    }
+
+    private function createContext(Media $media, BufferedOutput $output, bool $force = false): MediaIngestionContext
+    {
+        return MediaIngestionContext::create($media->getPath(), $force, false, false, false, $output)->withMedia($media);
+    }
+
+    private function assertIndexedWithoutWarnings(Media $media, MediaIngestionContext $result): void
+    {
         self::assertSame($media, $result->getMedia());
         self::assertSame(MetadataFeatureVersion::PIPELINE_VERSION, $media->getFeatureVersion());
         self::assertInstanceOf(DateTimeImmutable::class, $media->getIndexedAt());

@@ -701,41 +701,23 @@ final class OverlapResolverStageTest extends TestCase
     }
 
     /**
+     * Computes the expected overlap by counting occurrences, independently of the stage’s sorted-list scan.
+     *
      * @param list<int> $a
      * @param list<int> $b
      */
     private function computeJaccardIndex(array $a, array $b): float
     {
-        $ia    = 0;
-        $ib    = 0;
-        $inter = 0;
-        $na    = count($a);
-        $nb    = count($b);
+        $countsB      = array_count_values($b);
+        $intersection = 0;
 
-        while ($ia < $na && $ib < $nb) {
-            $va = $a[$ia];
-            $vb = $b[$ib];
-
-            if ($va === $vb) {
-                ++$inter;
-                ++$ia;
-                ++$ib;
-
-                continue;
-            }
-
-            if ($va < $vb) {
-                ++$ia;
-
-                continue;
-            }
-
-            ++$ib;
+        foreach (array_count_values($a) as $member => $countA) {
+            $intersection += min($countA, $countsB[$member] ?? 0);
         }
 
-        $union = $na + $nb - $inter;
+        $union = count($a) + count($b) - $intersection;
 
-        return $union > 0 ? $inter / (float) $union : 0.0;
+        return $union > 0 ? $intersection / (float) $union : 0.0;
     }
 
     /**

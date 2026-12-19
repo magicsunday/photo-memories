@@ -24,14 +24,9 @@ use MagicSunday\Memories\Http\Response\JsonResponse;
 use MagicSunday\Memories\Model\Clusterer\ClusterEntityToDraftMapper;
 use MagicSunday\Memories\Repository\ClusterRepository;
 use MagicSunday\Memories\Repository\MediaRepository;
-use MagicSunday\Memories\Service\Feed\AlgorithmLabelProvider;
 use MagicSunday\Memories\Service\Feed\FeedBuilderInterface;
-use MagicSunday\Memories\Service\Feed\FeedPersonalizationProfileProvider;
 use MagicSunday\Memories\Service\Feed\FeedUserPreferences;
-use MagicSunday\Memories\Service\Feed\FeedUserPreferenceStorage;
 use MagicSunday\Memories\Service\Feed\FeedVisibilityFilter;
-use MagicSunday\Memories\Service\Feed\NotificationPlanner;
-use MagicSunday\Memories\Service\Feed\StoryboardTextGenerator;
 use MagicSunday\Memories\Service\Feed\ThumbnailPathResolver;
 use MagicSunday\Memories\Service\Metadata\Exif\DefaultExifValueAccessor;
 use MagicSunday\Memories\Service\Metadata\Exif\Processor\DateTimeExifMetadataProcessor;
@@ -39,6 +34,7 @@ use MagicSunday\Memories\Service\Slideshow\SlideshowVideoManagerInterface;
 use MagicSunday\Memories\Service\Slideshow\SlideshowVideoStatus;
 use MagicSunday\Memories\Service\Thumbnail\ThumbnailServiceInterface;
 use MagicSunday\Memories\Test\Support\EntityIdAssignmentTrait;
+use MagicSunday\Memories\Test\Support\Fixtures\FeedControllerFixtures;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -65,6 +61,7 @@ use const JSON_THROW_ON_ERROR;
 final class FeedControllerTest extends TestCase
 {
     use EntityIdAssignmentTrait;
+    use FeedControllerFixtures;
 
     public function testFeedAppliesScoreFilterAndBuildsMeta(): void
     {
@@ -101,58 +98,17 @@ final class FeedControllerTest extends TestCase
 
         $feedBuilder = $this->expectFeedItems($items);
 
-        $thumbnailResolver = new ThumbnailPathResolver();
-        $mediaRepo         = $this->createMock(MediaRepository::class);
-        $thumbnailService  = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::unavailableSlideshowManager();
-        $entityManager     = self::createStub(EntityManagerInterface::class);
+        $mediaRepo = $this->createMock(MediaRepository::class);
 
-        $mediaOne   = new Media('/media/1.jpg', 'checksum-1', 100);
-        $mediaTwo   = new Media('/media/2.jpg', 'checksum-2', 110);
-        $mediaThree = new Media('/media/3.jpg', 'checksum-3', 120);
-
-        $this->assignEntityId($mediaOne, 1);
-        $this->assignEntityId($mediaTwo, 2);
-        $this->assignEntityId($mediaThree, 3);
-
-        $mediaOneTakenAt   = new DateTimeImmutable('2024-01-01T10:00:00+00:00');
-        $mediaTwoTakenAt   = new DateTimeImmutable('2024-01-02T11:15:00+00:00');
-        $mediaThreeTakenAt = new DateTimeImmutable('2024-01-03T12:30:00+00:00');
-
-        $mediaOne->setTakenAt($mediaOneTakenAt);
-        $mediaOne->setCapturedLocal($mediaOneTakenAt);
-        $mediaOne->setTimeSource(TimeSource::EXIF);
-        $mediaOne->setTzId('UTC');
-
-        $mediaTwo->setTakenAt($mediaTwoTakenAt);
-        $mediaTwo->setCapturedLocal($mediaTwoTakenAt);
-        $mediaTwo->setTimeSource(TimeSource::EXIF);
-        $mediaTwo->setTzId('UTC');
-
-        $mediaThree->setTakenAt($mediaThreeTakenAt);
-        $mediaThree->setCapturedLocal($mediaThreeTakenAt);
-        $mediaThree->setTimeSource(TimeSource::EXIF);
-        $mediaThree->setTzId('UTC');
+        $mediaOne   = $this->createMedia(1, '/media/1.jpg', '2024-01-01T10:00:00+00:00', size: 100);
+        $mediaTwo   = $this->createMedia(2, '/media/2.jpg', '2024-01-02T11:15:00+00:00', size: 110);
+        $mediaThree = $this->createMedia(3, '/media/3.jpg', '2024-01-03T12:30:00+00:00', size: 120);
 
         $this->expectMediaLookup($mediaRepo, [1, 2, 3], [$mediaOne, $mediaTwo, $mediaThree]);
 
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            $mapper,
-            $thumbnailResolver,
-            $mediaRepo,
-            $thumbnailService,
-            $slideshowManager,
-            $entityManager,
-        );
+        [$controller, $storagePath] = $this->createControllerWithDefaultAdapters($feedBuilder, $clusterRepo, $mapper, $mediaRepo);
 
-        $request  = Request::create('/api/feed', 'GET', ['score' => '0.5']);
-        $response = $controller->feed($request);
-
-        self::assertSame(200, $response->getStatusCode());
-        $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertIsArray($payload);
+        $payload = $this->fetchFeedPayload($controller, ['score' => '0.5']);
         self::assertArrayHasKey('items', $payload);
         self::assertCount(1, $payload['items']);
         self::assertSame('holiday_event', $payload['items'][0]['algorithmus']);
@@ -221,40 +177,14 @@ final class FeedControllerTest extends TestCase
 
         $feedBuilder = $this->expectFeedItems($items);
 
-        $thumbnailResolver = new ThumbnailPathResolver();
-        $mediaRepo         = $this->createMock(MediaRepository::class);
-        $thumbnailService  = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::unavailableSlideshowManager();
-        $entityManager     = self::createStub(EntityManagerInterface::class);
+        $mediaRepo = $this->createMock(MediaRepository::class);
 
-        $mediaOne = new Media('/media/1.jpg', 'checksum-1', 100);
-        $mediaTwo = new Media('/media/2.jpg', 'checksum-2', 110);
-        $this->assignEntityId($mediaOne, 1);
-        $this->assignEntityId($mediaTwo, 2);
-        $timestampOne = new DateTimeImmutable('2024-01-01T10:00:00+00:00');
-        $timestampTwo = new DateTimeImmutable('2024-01-02T10:15:00+00:00');
-        $mediaOne->setTakenAt($timestampOne);
-        $mediaOne->setCapturedLocal($timestampOne);
-        $mediaOne->setTimeSource(TimeSource::EXIF);
-        $mediaOne->setTzId('UTC');
-
-        $mediaTwo->setTakenAt($timestampTwo);
-        $mediaTwo->setCapturedLocal($timestampTwo);
-        $mediaTwo->setTimeSource(TimeSource::EXIF);
-        $mediaTwo->setTzId('UTC');
+        $mediaOne = $this->createMedia(1, '/media/1.jpg', '2024-01-01T10:00:00+00:00', size: 100);
+        $mediaTwo = $this->createMedia(2, '/media/2.jpg', '2024-01-02T10:15:00+00:00', size: 110);
 
         $this->expectMediaLookup($mediaRepo, [1, 2], [$mediaOne, $mediaTwo]);
 
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            $mapper,
-            $thumbnailResolver,
-            $mediaRepo,
-            $thumbnailService,
-            $slideshowManager,
-            $entityManager,
-        );
+        [$controller, $storagePath] = $this->createControllerWithDefaultAdapters($feedBuilder, $clusterRepo, $mapper, $mediaRepo);
 
         $request  = Request::create('/api/feed', 'GET', ['limit' => '24']);
         $response = $controller->feed($request);
@@ -308,11 +238,7 @@ final class FeedControllerTest extends TestCase
 
         $feedBuilder = $this->expectFeedItems($items);
 
-        $thumbnailResolver = new ThumbnailPathResolver();
-        $mediaRepo         = $this->createMock(MediaRepository::class);
-        $thumbnailService  = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager  = self::unavailableSlideshowManager();
-        $entityManager     = self::createStub(EntityManagerInterface::class);
+        $mediaRepo = $this->createMock(MediaRepository::class);
 
         $media = $this->createMedia(5, '/media/5.jpg', '2024-02-01T09:30:00+00:00');
         $media->setWidth(4032);
@@ -322,24 +248,9 @@ final class FeedControllerTest extends TestCase
 
         $this->expectMediaLookup($mediaRepo, [5], [$media]);
 
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            $mapper,
-            $thumbnailResolver,
-            $mediaRepo,
-            $thumbnailService,
-            $slideshowManager,
-            $entityManager,
-        );
+        [$controller, $storagePath] = $this->createControllerWithDefaultAdapters($feedBuilder, $clusterRepo, $mapper, $mediaRepo);
 
-        $request  = Request::create('/api/feed', 'GET', ['score' => '0.5']);
-        $response = $controller->feed($request);
-
-        self::assertSame(200, $response->getStatusCode());
-
-        $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertIsArray($payload);
+        $payload = $this->fetchFeedPayload($controller, ['score' => '0.5']);
         self::assertArrayHasKey('items', $payload);
         self::assertCount(1, $payload['items']);
 
@@ -1032,39 +943,20 @@ final class FeedControllerTest extends TestCase
 
         $feedBuilder = $this->expectFeedItems([$item]);
 
-        $thumbnailResolver = new ThumbnailPathResolver();
-        $mediaRepo         = $this->createMock(MediaRepository::class);
+        $mediaRepo = $this->createMock(MediaRepository::class);
 
         $mediaOne = $this->createMedia(1, '/media/1.jpg', '2024-01-01T10:00:00+00:00');
         $mediaTwo = $this->createMedia(2, '/media/2.jpg', '2024-01-02T11:00:00+00:00');
 
         $this->expectMediaLookup($mediaRepo, [1, 2], [$mediaOne, $mediaTwo]);
 
-        $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager = self::unavailableSlideshowManager();
-        $entityManager    = self::createStub(EntityManagerInterface::class);
-
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            new ClusterEntityToDraftMapper([]),
-            $thumbnailResolver,
-            $mediaRepo,
-            $thumbnailService,
-            $slideshowManager,
-            $entityManager,
-        );
+        [$controller, $storagePath] = $this->createControllerWithDefaultAdapters($feedBuilder, $clusterRepo, new ClusterEntityToDraftMapper([]), $mediaRepo);
 
         self::writeDefaultProfile($storagePath, [
             'hidden_algorithms' => ['holiday_event'],
         ]);
 
-        $request  = Request::create('/api/feed', 'GET');
-        $response = $controller->feed($request);
-
-        self::assertSame(200, $response->getStatusCode());
-
-        $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $payload = $this->fetchFeedPayload($controller);
         self::assertArrayHasKey('items', $payload);
         self::assertCount(1, $payload['items']);
 
@@ -1123,8 +1015,6 @@ final class FeedControllerTest extends TestCase
             $preferredItem,
         ]);
 
-        $thumbnailResolver = new ThumbnailPathResolver();
-
         $mediaRepo = self::createStub(MediaRepository::class);
         $mediaById = [
             10 => $this->createMedia(10, '/media/10.jpg', '2024-02-01T12:00:00+00:00'),
@@ -1133,31 +1023,13 @@ final class FeedControllerTest extends TestCase
 
         $mediaRepo->method('findByIds')->willReturnCallback(self::mediaLookupById($mediaById));
 
-        $thumbnailService = self::createStub(ThumbnailServiceInterface::class);
-        $slideshowManager = self::unavailableSlideshowManager();
-        $entityManager    = self::createStub(EntityManagerInterface::class);
-
-        [$controller, $storagePath] = $this->createControllerWithDependencies(
-            $feedBuilder,
-            $clusterRepo,
-            new ClusterEntityToDraftMapper([]),
-            $thumbnailResolver,
-            $mediaRepo,
-            $thumbnailService,
-            $slideshowManager,
-            $entityManager,
-        );
+        [$controller, $storagePath] = $this->createControllerWithDefaultAdapters($feedBuilder, $clusterRepo, new ClusterEntityToDraftMapper([]), $mediaRepo);
 
         self::writeDefaultProfile($storagePath, [
             'hidden_algorithms' => ['holiday_event'],
         ]);
 
-        $request  = Request::create('/api/feed', 'GET');
-        $response = $controller->feed($request);
-
-        self::assertSame(200, $response->getStatusCode());
-
-        $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $payload = $this->fetchFeedPayload($controller);
         self::assertArrayHasKey('items', $payload);
         self::assertCount(2, $payload['items']);
 
@@ -1405,96 +1277,6 @@ final class FeedControllerTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $spaGestures
-     * @param array<string, mixed> $spaOffline
-     * @param array<string, mixed> $spaAnimations
-     *
-     * @return array{0: FeedController, 1: string}
-     */
-    private function createControllerWithDependencies(
-        FeedBuilderInterface $feedBuilder,
-        ClusterRepository $clusterRepo,
-        ClusterEntityToDraftMapper $mapper,
-        ThumbnailPathResolver $thumbnailResolver,
-        MediaRepository $mediaRepo,
-        ThumbnailServiceInterface $thumbnailService,
-        SlideshowVideoManagerInterface $slideshowManager,
-        EntityManagerInterface $entityManager,
-        array $spaGestures = [],
-        array $spaOffline = [],
-        array $spaAnimations = [],
-        int $timelineMonths = 12,
-    ): array {
-        $profileProvider = new FeedPersonalizationProfileProvider([
-            'default' => [
-                'min_score'           => 0.0,
-                'min_members'         => 3,
-                'max_per_day'         => 24,
-                'max_total'           => 120,
-                'max_per_algorithm'   => 24,
-                'quality_floor'       => 0.0,
-                'people_coverage_min' => 0.0,
-                'recent_days'         => 0,
-                'stale_days'          => 0,
-                'recent_score_bonus'  => 0.0,
-                'stale_score_penalty' => 0.0,
-            ],
-        ]);
-
-        $storagePath = tempnam(sys_get_temp_dir(), 'prefs');
-        self::assertIsString($storagePath);
-        file_put_contents($storagePath, '[]');
-
-        $preferenceStorage   = new FeedUserPreferenceStorage($storagePath);
-        $storyboardGenerator = new StoryboardTextGenerator();
-        $notificationPlanner = new NotificationPlanner([
-            'push' => [
-                'lead_times' => ['P0D'],
-                'send_time'  => '09:00',
-                'timezone'   => 'UTC',
-            ],
-        ], '09:00', 'UTC');
-        $labelProvider = new AlgorithmLabelProvider([
-            'holiday_event' => 'Feiertage',
-        ]);
-
-        $controller = new FeedController(
-            $feedBuilder,
-            $clusterRepo,
-            $mapper,
-            $thumbnailResolver,
-            $mediaRepo,
-            $thumbnailService,
-            $slideshowManager,
-            $entityManager,
-            $profileProvider,
-            $preferenceStorage,
-            $storyboardGenerator,
-            $notificationPlanner,
-            $labelProvider,
-            0.35,
-            24,
-            120,
-            8,
-            4,
-            640,
-            320,
-            1024,
-            2048,
-            3.5,
-            0.8,
-            [],
-            null,
-            $timelineMonths,
-            $spaGestures,
-            $spaOffline,
-            $spaAnimations,
-        );
-
-        return [$controller, $storagePath];
-    }
-
-    /**
      * @param list<MemoryFeedItem> $items
      */
     private function expectFeedItems(array $items): FeedBuilderInterface
@@ -1608,14 +1390,6 @@ final class FeedControllerTest extends TestCase
         return $this->createThumbnailController($mediaRepo, $thumbnailService, $slideshowManager, $entityManager);
     }
 
-    private static function unavailableSlideshowManager(): SlideshowVideoManagerInterface
-    {
-        $manager = self::createStub(SlideshowVideoManagerInterface::class);
-        $manager->method('getStatusForItem')->willReturn(SlideshowVideoStatus::unavailable(4.0));
-
-        return $manager;
-    }
-
     private function expectEmptyClusterFeed(int $limit): ClusterRepository
     {
         $repository = $this->createMock(ClusterRepository::class);
@@ -1655,9 +1429,9 @@ final class FeedControllerTest extends TestCase
         file_put_contents($storagePath, json_encode($preferences, JSON_THROW_ON_ERROR));
     }
 
-    private function createMedia(int $id, string $path, string $takenAt): Media
+    private function createMedia(int $id, string $path, string $takenAt, int $size = 128): Media
     {
-        $media = new Media($path, 'checksum-' . $id, 128);
+        $media = new Media($path, 'checksum-' . $id, $size);
 
         $this->assignEntityId($media, $id);
 
@@ -1668,5 +1442,21 @@ final class FeedControllerTest extends TestCase
         $media->setTzId('UTC');
 
         return $media;
+    }
+
+    /**
+     * @param array<string, string> $query
+     *
+     * @return array<array-key, mixed>
+     */
+    private function fetchFeedPayload(FeedController $controller, array $query = []): array
+    {
+        $response = $controller->feed(Request::create('/api/feed', 'GET', $query));
+
+        self::assertSame(200, $response->getStatusCode());
+        $payload = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($payload);
+
+        return $payload;
     }
 }

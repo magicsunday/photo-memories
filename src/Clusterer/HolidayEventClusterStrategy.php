@@ -100,24 +100,7 @@ final readonly class HolidayEventClusterStrategy implements ClusterStrategyInter
                 'time_range'   => $time,
             ];
 
-            $tags = $this->collectDominantTags($members);
-
-            if ($tags !== []) {
-                $params = [...$params, ...$tags];
-            }
-
-            $qualityParams = $this->qualityAggregator->buildParams($members);
-
-            foreach ($qualityParams as $qualityKey => $qualityValue) {
-                if ($qualityValue !== null) {
-                    $params[$qualityKey] = $qualityValue;
-                }
-            }
-
-            $peopleParams = $this->buildPeopleParams($members);
-            $params       = [...$params, ...$peopleParams];
-
-            $params = $this->appendLocationMetadata($members, $params);
+            $params = $this->enrichEventDraftParams($members, $params, $this->qualityAggregator);
 
             $out[] = new ClusterDraft(
                 algorithm: $this->name(),

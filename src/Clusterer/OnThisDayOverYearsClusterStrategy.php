@@ -17,11 +17,9 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
+use MagicSunday\Memories\Clusterer\Service\CalendarProgressDraftTrait;
 use MagicSunday\Memories\Clusterer\Service\ClusterQualityAggregator;
-use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
-use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Clusterer\CalendarClusterDraftTrait;
 use MagicSunday\Memories\Utility\LocationHelper;
 
 use function array_keys;
@@ -36,9 +34,7 @@ use function usort;
  */
 final readonly class OnThisDayOverYearsClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use DefaultClusterProgressTrait;
-    use MediaFilterTrait;
-    use CalendarClusterDraftTrait;
+    use CalendarProgressDraftTrait;
 
     private LocationHelper $locationHelper;
 

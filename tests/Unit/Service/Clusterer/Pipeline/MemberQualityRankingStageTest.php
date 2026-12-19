@@ -305,6 +305,31 @@ final class MemberQualityRankingStageTest extends TestCase
         self::assertArrayNotHasKey('402', $meta['members']);
     }
 
+    #[Test]
+    public function retainsEmptyRankingMetadataAndProgressWhenNoMembersCanBeLoaded(): void
+    {
+        $draft = new ClusterDraft(
+            algorithm: 'missing-members',
+            params: ['quality_avg' => 0.6],
+            centroid: ['lat' => 0.0, 'lon' => 0.0],
+            members: [404],
+        );
+        $stage = new MemberQualityRankingStage(new InMemoryMediaLookup([]), 12.0);
+
+        $progress = [];
+        $stage->process([$draft], static function (int $processed, int $total) use (&$progress): void {
+            $progress[] = [$processed, $total];
+        });
+
+        $metadata = $draft->getParams()['member_quality'];
+        self::assertIsArray($metadata);
+        self::assertSame([], $metadata['ordered']);
+        self::assertSame([], $metadata['members']);
+        self::assertSame(['ordered' => [], 'members' => []], $metadata['quality_ranked']);
+        self::assertSame(0.6, $metadata['summary']['quality_avg']);
+        self::assertSame([[0, 1], [1, 1]], $progress);
+    }
+
     private function buildMedia(
         int $id,
         int $width,

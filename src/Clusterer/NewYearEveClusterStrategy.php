@@ -14,10 +14,8 @@ namespace MagicSunday\Memories\Clusterer;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
-use MagicSunday\Memories\Clusterer\Service\ClusterLocationMetadataTrait;
-use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
 use MagicSunday\Memories\Clusterer\Service\LocalTimeHelper;
-use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
+use MagicSunday\Memories\Clusterer\Service\PlaceTimelineStrategyTrait;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Utility\LocationHelper;
 use MagicSunday\Memories\Utility\MediaMath;
@@ -31,9 +29,7 @@ use function usort;
  */
 final readonly class NewYearEveClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
-    use DefaultClusterProgressTrait;
-    use MediaFilterTrait;
-    use ClusterLocationMetadataTrait;
+    use PlaceTimelineStrategyTrait;
 
     public function __construct(
         private LocalTimeHelper $localTimeHelper,

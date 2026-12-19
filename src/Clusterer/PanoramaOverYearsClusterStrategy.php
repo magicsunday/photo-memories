@@ -15,7 +15,7 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
 use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
-use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
+use MagicSunday\Memories\Clusterer\Service\PanoramaCandidateTrait;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Utility\MediaMath;
 
@@ -31,7 +31,7 @@ use function usort;
 final readonly class PanoramaOverYearsClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
     use DefaultClusterProgressTrait;
-    use MediaFilterTrait;
+    use PanoramaCandidateTrait;
 
     public function __construct(
         private float $minAspect = 2.4,
@@ -72,31 +72,7 @@ final readonly class PanoramaOverYearsClusterStrategy implements ClusterStrategy
         /** @var array<int, list<Media>> $byYear */
         $byYear = [];
 
-        $panoramaItems = $this->filterTimestampedItemsBy(
-            $items,
-            function (Media $m): bool {
-                $flag = $m->isPanorama();
-
-                if ($flag === true) {
-                    return true;
-                }
-
-                if ($flag === false) {
-                    return false;
-                }
-
-                $w = $m->getWidth();
-                $h = $m->getHeight();
-
-                if ($w === null || $h === null || $w <= 0 || $h <= 0 || $w <= $h) {
-                    return false;
-                }
-
-                $ratio = (float) $w / (float) $h;
-
-                return $ratio >= $this->minAspect;
-            }
-        );
+        $panoramaItems = $this->filterPanoramaCandidates($items, $this->minAspect);
 
         foreach ($panoramaItems as $m) {
             $t = $m->getTakenAt();

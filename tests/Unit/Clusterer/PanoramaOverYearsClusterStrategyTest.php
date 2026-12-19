@@ -17,6 +17,7 @@ use DateTimeZone;
 use MagicSunday\Memories\Clusterer\Context;
 use MagicSunday\Memories\Clusterer\PanoramaOverYearsClusterStrategy;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Test\Support\Fixtures\FlaggedPanoramaFixtures;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -24,6 +25,8 @@ use PHPUnit\Framework\Attributes\Test;
 #[CoversClass(PanoramaOverYearsClusterStrategy::class)]
 final class PanoramaOverYearsClusterStrategyTest extends TestCase
 {
+    use FlaggedPanoramaFixtures;
+
     #[Test]
     public function aggregatesPanoramasAcrossYears(): void
     {
@@ -150,26 +153,6 @@ final class PanoramaOverYearsClusterStrategyTest extends TestCase
             configure: static function (Media $media): void {
                 $media->setWidth(4800);
                 $media->setHeight(1800);
-            },
-            size: 2048,
-        );
-    }
-
-    private function createFlaggedPanorama(
-        int $id,
-        DateTimeImmutable $takenAt,
-        bool $flag,
-        int $width,
-        int $height,
-    ): Media {
-        return $this->makeMediaFixture(
-            id: $id,
-            filename: sprintf('flagged-%d.jpg', $id),
-            takenAt: $takenAt,
-            configure: static function (Media $media) use ($flag, $width, $height): void {
-                $media->setWidth($width);
-                $media->setHeight($height);
-                $media->setIsPanorama($flag);
             },
             size: 2048,
         );

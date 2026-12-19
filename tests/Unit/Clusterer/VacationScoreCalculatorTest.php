@@ -11,22 +11,16 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Clusterer;
 
-use Closure;
 use DateInterval;
 use DateTimeImmutable;
 use DateTimeZone;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
-use MagicSunday\Memories\Clusterer\Selection\SelectionProfileProvider;
 use MagicSunday\Memories\Clusterer\Selection\VacationSelectionOptions;
 use MagicSunday\Memories\Clusterer\Service\StaypointIndex;
 use MagicSunday\Memories\Clusterer\Service\VacationScoreCalculator;
 use MagicSunday\Memories\Entity\Location;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Clusterer\Scoring\HolidayResolverInterface;
-use MagicSunday\Memories\Service\Clusterer\Scoring\NullHolidayResolver;
-use MagicSunday\Memories\Service\Clusterer\Title\LocalizedDateFormatter;
-use MagicSunday\Memories\Service\Clusterer\Title\RouteSummarizer;
-use MagicSunday\Memories\Service\Clusterer\Title\StoryTitleBuilder;
+use MagicSunday\Memories\Test\Support\Fixtures\VacationScoreCalculatorFixture;
 use MagicSunday\Memories\Test\TestCase;
 use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\RecordingMonitoringEmitter;
 use MagicSunday\Memories\Test\Unit\Clusterer\Fixtures\VacationTestMemberSelector;
@@ -57,32 +51,12 @@ final class VacationScoreCalculatorTest extends TestCase
     #[Test]
     public function buildDraftScoresMultiDayTripAsVacation(): void
     {
-        $locationHelper   = LocationHelper::createDefault();
         $selectionOptions = new VacationSelectionOptions(targetTotal: 40, maxPerDay: 8);
-        $referenceDate    = new DateTimeImmutable('2024-04-15 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator       = $this->createCalculator(
-            locationHelper: $locationHelper,
-            options: $selectionOptions,
-            timezone: 'Europe/Berlin',
-            movementThresholdKm: 30.0,
-            minimumMemberFloor: 0,
-            referenceDate: $referenceDate,
-            enforceDynamicMinimum: false,
-        );
+        $calculator       = $this->aprilLisbonCalculator($selectionOptions);
+        $home             = $this->berlinHome(60);
+        $days             = [];
 
-        $lisbonLocation = $this->lisbonLocation();
-
-        $home = $this->berlinHome(60);
-
-        $start    = new DateTimeImmutable('2024-04-01 09:00:00');
-        $days     = [];
-        $poiTypes = ['museum', 'park', 'aquarium'];
-
-        for ($i = 0; $i < 3; ++$i) {
-            $dayDate     = $start->add(new DateInterval('P' . $i . 'D'));
-            $dayLocation = clone $lisbonLocation;
-            $dayLocation->setType($poiTypes[$i % count($poiTypes)])->setCategory('tourism');
-            $members       = $this->makeMembersForDay($i, $dayDate, 4, $dayLocation);
+        foreach ($this->aprilLisbonPhotos(4) as $i => [$dayDate, $members]) {
             $dayKey        = $dayDate->format('Y-m-d');
             $ratio         = 0.2 + (0.2 * $i);
             $cohortMembers = match ($i) {
@@ -91,22 +65,7 @@ final class VacationScoreCalculatorTest extends TestCase
                 default => [202 => 1],
             };
 
-            $staypoints   = [];
-            $firstMember  = $members[0];
-            $startTime    = $firstMember->getTakenAt();
-            $dwellSeconds = 14400 + ($i * 1800);
-
-            if ($startTime instanceof DateTimeImmutable) {
-                $lat          = $firstMember->getGpsLat() ?? 38.7223;
-                $lon          = $firstMember->getGpsLon() ?? -9.1393;
-                $staypoints[] = [
-                    'lat'   => (float) $lat,
-                    'lon'   => (float) $lon,
-                    'start' => $startTime->getTimestamp(),
-                    'end'   => $startTime->getTimestamp() + $dwellSeconds,
-                    'dwell' => $dwellSeconds,
-                ];
-            }
+            $staypoints = $this->firstMemberStaypoint($members[0], 14400 + ($i * 1800), 38.7223, -9.1393);
 
             $days[$dayKey] = $this->makeDaySummary(
                 date: $dayKey,
@@ -255,32 +214,12 @@ final class VacationScoreCalculatorTest extends TestCase
     #[Test]
     public function scorePenalisesHighTransitShare(): void
     {
-        $locationHelper = LocationHelper::createDefault();
-        $referenceDate  = new DateTimeImmutable('2024-04-15 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
-            locationHelper: $locationHelper,
-            options: new VacationSelectionOptions(targetTotal: 30, maxPerDay: 6),
-            timezone: 'Europe/Berlin',
-            movementThresholdKm: 30.0,
-            minimumMemberFloor: 0,
-            referenceDate: $referenceDate,
-            enforceDynamicMinimum: false,
-        );
+        $calculator = $this->aprilLisbonCalculator(new VacationSelectionOptions(targetTotal: 30, maxPerDay: 6));
+        $home       = $this->berlinHome(60);
+        $days       = [];
 
-        $lisbonLocation = $this->lisbonLocation();
-
-        $home = $this->berlinHome(60);
-
-        $start    = new DateTimeImmutable('2024-04-01 09:00:00');
-        $days     = [];
-        $poiTypes = ['museum', 'park', 'aquarium'];
-
-        for ($i = 0; $i < 3; ++$i) {
-            $dayDate     = $start->add(new DateInterval('P' . $i . 'D'));
-            $dayLocation = clone $lisbonLocation;
-            $dayLocation->setType($poiTypes[$i % count($poiTypes)])->setCategory('tourism');
-            $members = $this->makeMembersForDay($i, $dayDate, 3, $dayLocation);
-            $dayKey  = $dayDate->format('Y-m-d');
+        foreach ($this->aprilLisbonPhotos(3) as $i => [$dayDate, $members]) {
+            $dayKey = $dayDate->format('Y-m-d');
 
             $days[$dayKey] = $this->makeDaySummary(
                 date: $dayKey,
@@ -341,7 +280,7 @@ final class VacationScoreCalculatorTest extends TestCase
     {
         $locationHelper = LocationHelper::createDefault();
         $referenceDate  = new DateTimeImmutable('2024-05-01 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(targetTotal: 18, maxPerDay: 6),
             timezone: 'Europe/Berlin',
@@ -440,7 +379,7 @@ final class VacationScoreCalculatorTest extends TestCase
     {
         $locationHelper = LocationHelper::createDefault();
         $referenceDate  = new DateTimeImmutable('2024-08-15 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             timezone: 'Europe/Berlin',
             movementThresholdKm: 30.0,
@@ -544,7 +483,7 @@ final class VacationScoreCalculatorTest extends TestCase
     {
         $locationHelper = LocationHelper::createDefault();
         $referenceDate  = new DateTimeImmutable('2024-05-15 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(),
             timezone: 'Europe/Berlin',
@@ -588,7 +527,7 @@ final class VacationScoreCalculatorTest extends TestCase
     {
         $locationHelper = LocationHelper::createDefault();
         $referenceDate  = new DateTimeImmutable('2024-05-10 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(targetTotal: 24, maxPerDay: 6),
             timezone: 'Europe/Berlin',
@@ -636,7 +575,7 @@ final class VacationScoreCalculatorTest extends TestCase
     {
         $locationHelper = LocationHelper::createDefault();
         $referenceDate  = new DateTimeImmutable('2024-07-01 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(targetTotal: 24, maxPerDay: 6),
             timezone: 'Europe/Berlin',
@@ -688,7 +627,7 @@ final class VacationScoreCalculatorTest extends TestCase
     {
         $locationHelper = LocationHelper::createDefault();
         $referenceDate  = new DateTimeImmutable('2024-07-01 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(targetTotal: 24, maxPerDay: 6),
             timezone: 'Europe/Berlin',
@@ -817,7 +756,7 @@ final class VacationScoreCalculatorTest extends TestCase
         $locationHelper = LocationHelper::createDefault();
         $emitter        = new RecordingMonitoringEmitter();
         $referenceDate  = new DateTimeImmutable('2024-07-01 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(targetTotal: 24, maxPerDay: 6),
             emitter: $emitter,
@@ -870,7 +809,7 @@ final class VacationScoreCalculatorTest extends TestCase
         $locationHelper = LocationHelper::createDefault();
         $emitter        = new RecordingMonitoringEmitter();
         $referenceDate  = new DateTimeImmutable('2024-06-01 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(targetTotal: 42, maxPerDay: 6),
             emitter: $emitter,
@@ -962,7 +901,7 @@ final class VacationScoreCalculatorTest extends TestCase
     {
         $locationHelper = LocationHelper::createDefault();
         $referenceDate  = new DateTimeImmutable('2024-06-15 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(),
             timezone: 'Europe/Berlin',
@@ -1052,7 +991,7 @@ final class VacationScoreCalculatorTest extends TestCase
 
         $locationHelper = new LocationHelper($labelResolver, $poiAnalyzer);
         $referenceDate  = new DateTimeImmutable('2024-05-20 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(targetTotal: 20, maxPerDay: 4),
             timezone: 'Europe/Berlin',
@@ -1073,22 +1012,7 @@ final class VacationScoreCalculatorTest extends TestCase
             $dayKey    = $dayDate->format('Y-m-d');
             $dayKeys[] = $dayKey;
 
-            $staypoints   = [];
-            $firstMember  = $members[0];
-            $startTime    = $firstMember->getTakenAt();
-            $dwellSeconds = 10800 + ($i * 900);
-
-            if ($startTime instanceof DateTimeImmutable) {
-                $lat          = $firstMember->getGpsLat() ?? 41.3874;
-                $lon          = $firstMember->getGpsLon() ?? 2.1686;
-                $staypoints[] = [
-                    'lat'   => (float) $lat,
-                    'lon'   => (float) $lon,
-                    'start' => $startTime->getTimestamp(),
-                    'end'   => $startTime->getTimestamp() + $dwellSeconds,
-                    'dwell' => $dwellSeconds,
-                ];
-            }
+            $staypoints = $this->firstMemberStaypoint($members[0], 10800 + ($i * 900), 41.3874, 2.1686);
 
             $days[$dayKey] = $this->makeDaySummary(
                 date: $dayKey,
@@ -1180,7 +1104,7 @@ final class VacationScoreCalculatorTest extends TestCase
 
         $locationHelper = new LocationHelper($labelResolver, $poiAnalyzer);
         $referenceDate  = new DateTimeImmutable('2024-06-10 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(targetTotal: 16, maxPerDay: 4),
             timezone: 'Europe/Berlin',
@@ -1241,7 +1165,7 @@ final class VacationScoreCalculatorTest extends TestCase
     {
         $locationHelper = LocationHelper::createDefault();
         $referenceDate  = new DateTimeImmutable('2024-07-20 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(),
             timezone: 'Europe/Berlin',
@@ -1287,22 +1211,7 @@ final class VacationScoreCalculatorTest extends TestCase
                 );
             }
 
-            $staypoints   = [];
-            $firstMember  = $members[0];
-            $startTime    = $firstMember->getTakenAt();
-            $dwellSeconds = 12600 + ($i * 600);
-
-            if ($startTime instanceof DateTimeImmutable) {
-                $lat          = $firstMember->getGpsLat() ?? 48.2082;
-                $lon          = $firstMember->getGpsLon() ?? 16.3738;
-                $staypoints[] = [
-                    'lat'   => (float) $lat,
-                    'lon'   => (float) $lon,
-                    'start' => $startTime->getTimestamp(),
-                    'end'   => $startTime->getTimestamp() + $dwellSeconds,
-                    'dwell' => $dwellSeconds,
-                ];
-            }
+            $staypoints = $this->firstMemberStaypoint($members[0], 12600 + ($i * 600), 48.2082, 16.3738);
 
             $dayKey    = $dayDate->format('Y-m-d');
             $dayKeys[] = $dayKey;
@@ -1352,7 +1261,7 @@ final class VacationScoreCalculatorTest extends TestCase
     {
         $locationHelper = LocationHelper::createDefault();
         $referenceDate  = new DateTimeImmutable('2024-06-20 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(),
             timezone: 'Europe/Berlin',
@@ -1385,22 +1294,7 @@ final class VacationScoreCalculatorTest extends TestCase
             $dayKey    = $dayDate->format('Y-m-d');
             $dayKeys[] = $dayKey;
 
-            $staypoints   = [];
-            $firstMember  = $members[0];
-            $startTime    = $firstMember->getTakenAt();
-            $dwellSeconds = 13200 + ($i * 900);
-
-            if ($startTime instanceof DateTimeImmutable) {
-                $lat          = $firstMember->getGpsLat() ?? 38.7223;
-                $lon          = $firstMember->getGpsLon() ?? -9.1393;
-                $staypoints[] = [
-                    'lat'   => (float) $lat,
-                    'lon'   => (float) $lon,
-                    'start' => $startTime->getTimestamp(),
-                    'end'   => $startTime->getTimestamp() + $dwellSeconds,
-                    'dwell' => $dwellSeconds,
-                ];
-            }
+            $staypoints = $this->firstMemberStaypoint($members[0], 13200 + ($i * 900), 38.7223, -9.1393);
 
             $countryCodes = $i === 2 ? ['pt' => true, 'es' => true] : ['pt' => true];
 
@@ -1454,7 +1348,7 @@ final class VacationScoreCalculatorTest extends TestCase
         ]);
 
         $referenceDate = new DateTimeImmutable('2024-09-10 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator    = $this->createCalculator(
+        $calculator    = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: $selectionOptions,
             curationFilter: $filter,
@@ -1608,7 +1502,7 @@ final class VacationScoreCalculatorTest extends TestCase
         $selectionOptions = new VacationSelectionOptions(targetTotal: 2, maxPerDay: 2);
         $referenceDate    = new DateTimeImmutable('2024-09-15 00:00:00', new DateTimeZone('Europe/Berlin'));
 
-        $calculator = $this->createCalculator(
+        $calculator = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: $selectionOptions,
             telemetryOverrides: [
@@ -1677,7 +1571,7 @@ final class VacationScoreCalculatorTest extends TestCase
     public function enforceDynamicMinimumAppliesBaselineFloor(): void
     {
         $locationHelper = LocationHelper::createDefault();
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: new VacationSelectionOptions(targetTotal: 48, maxPerDay: 8),
             timezone: 'Europe/Berlin',
@@ -1730,7 +1624,7 @@ final class VacationScoreCalculatorTest extends TestCase
         $locationHelper   = LocationHelper::createDefault();
         $selectionOptions = new VacationSelectionOptions(targetTotal: 24, maxPerDay: 6);
         $referenceDate    = new DateTimeImmutable('2024-08-20 00:00:00', new DateTimeZone('Europe/Berlin'));
-        $calculator       = $this->createCalculator(
+        $calculator       = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             options: $selectionOptions,
             timezone: 'Europe/Berlin',
@@ -1851,7 +1745,7 @@ final class VacationScoreCalculatorTest extends TestCase
     {
         $locationHelper = LocationHelper::createDefault();
         $emitter        = new RecordingMonitoringEmitter();
-        $calculator     = $this->createCalculator(
+        $calculator     = VacationScoreCalculatorFixture::create(
             locationHelper: $locationHelper,
             emitter: $emitter,
             minimumMemberFloor: 60,
@@ -1879,7 +1773,7 @@ final class VacationScoreCalculatorTest extends TestCase
     #[Test]
     public function adaptiveMemberFloorUsesGlobalMinimumForShortTrips(): void
     {
-        $calculator = $this->createCalculator(
+        $calculator = VacationScoreCalculatorFixture::create(
             locationHelper: LocationHelper::createDefault(),
             minimumMemberFloor: 60,
         );
@@ -1890,7 +1784,7 @@ final class VacationScoreCalculatorTest extends TestCase
     #[Test]
     public function adaptiveMemberFloorScalesWithLongRuns(): void
     {
-        $calculator = $this->createCalculator(
+        $calculator = VacationScoreCalculatorFixture::create(
             locationHelper: LocationHelper::createDefault(),
             minItemsPerDay: 5,
             minimumMemberFloor: 60,
@@ -1922,6 +1816,61 @@ final class VacationScoreCalculatorTest extends TestCase
             spotCount: 1,
             spotDwellSeconds: 3600,
         );
+    }
+
+    /** Use the scoring date and movement threshold fixed for the April Lisbon cases. */
+    private function aprilLisbonCalculator(VacationSelectionOptions $options): VacationScoreCalculator
+    {
+        return VacationScoreCalculatorFixture::create(
+            locationHelper: LocationHelper::createDefault(),
+            options: $options,
+            movementThresholdKm: 30.0,
+            referenceDate: new DateTimeImmutable('2024-04-15 00:00:00', new DateTimeZone('Europe/Berlin')),
+        );
+    }
+
+    /**
+     * Three days of Lisbon photos with a different POI on each day.
+     *
+     * @return iterable<int, array{DateTimeImmutable, list<Media>}>
+     */
+    private function aprilLisbonPhotos(int $membersPerDay): iterable
+    {
+        $start    = new DateTimeImmutable('2024-04-01 09:00:00');
+        $poiTypes = ['museum', 'park', 'aquarium'];
+        $location = $this->lisbonLocation();
+
+        foreach ($poiTypes as $i => $poiType) {
+            $dayDate     = $start->add(new DateInterval('P' . $i . 'D'));
+            $dayLocation = clone $location;
+            $dayLocation->setType($poiType)->setCategory('tourism');
+
+            yield $i => [$dayDate, $this->makeMembersForDay($i, $dayDate, $membersPerDay, $dayLocation)];
+        }
+    }
+
+    /**
+     * Build the day's synthetic staypoint from its first timestamped photo.
+     *
+     * @return list<array{lat: float, lon: float, start: int, end: int, dwell: int}>
+     */
+    private function firstMemberStaypoint(Media $firstMember, int $dwellSeconds, float $fallbackLat, float $fallbackLon): array
+    {
+        $startTime = $firstMember->getTakenAt();
+
+        if (!$startTime instanceof DateTimeImmutable) {
+            return [];
+        }
+
+        $start = $startTime->getTimestamp();
+
+        return [[
+            'lat'   => $firstMember->getGpsLat() ?? $fallbackLat,
+            'lon'   => $firstMember->getGpsLon() ?? $fallbackLon,
+            'start' => $start,
+            'end'   => $start + $dwellSeconds,
+            'dwell' => $dwellSeconds,
+        ]];
     }
 
     /** Return a fresh location because individual trips attach their own POI type. */
@@ -2022,51 +1971,6 @@ final class VacationScoreCalculatorTest extends TestCase
         }
 
         return $days;
-    }
-
-    /**
-     * @param array<string, mixed> $telemetryOverrides
-     *
-     * @return VacationScoreCalculator
-     */
-    private function createCalculator(
-        LocationHelper $locationHelper,
-        ?VacationSelectionOptions $options = null,
-        ?Closure $curationFilter = null,
-        array $telemetryOverrides = [],
-        ?RecordingMonitoringEmitter $emitter = null,
-        ?HolidayResolverInterface $holidayResolver = null,
-        string $timezone = 'Europe/Berlin',
-        float $movementThresholdKm = 35.0,
-        int $minAwayDays = 3,
-        int $minItemsPerDay = 4,
-        int $minimumMemberFloor = 0,
-        int $minMembers = 0,
-        ?DateTimeImmutable $referenceDate = null,
-        bool $enforceDynamicMinimum = false,
-    ): VacationScoreCalculator {
-        $defaultOptions    = $options ?? new VacationSelectionOptions();
-        $selectionProfiles = new SelectionProfileProvider($defaultOptions, 'vacation');
-        $routeSummarizer   = new RouteSummarizer();
-        $dateFormatter     = new LocalizedDateFormatter();
-        $storyTitleBuilder = new StoryTitleBuilder($routeSummarizer, $dateFormatter);
-
-        return new VacationScoreCalculator(
-            locationHelper: $locationHelper,
-            memberSelector: new VacationTestMemberSelector($curationFilter, $telemetryOverrides),
-            selectionProfiles: $selectionProfiles,
-            storyTitleBuilder: $storyTitleBuilder,
-            holidayResolver: $holidayResolver ?? new NullHolidayResolver(),
-            timezone: $timezone,
-            movementThresholdKm: $movementThresholdKm,
-            minAwayDays: $minAwayDays,
-            minItemsPerDay: $minItemsPerDay,
-            minimumMemberFloor: $minimumMemberFloor,
-            minMembers: $minMembers,
-            monitoringEmitter: $emitter,
-            referenceDate: $referenceDate,
-            enforceDynamicMinimum: $enforceDynamicMinimum,
-        );
     }
 
     private function invokeMemberFloor(VacationScoreCalculator $calculator, int $awayDays): int

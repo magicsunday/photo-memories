@@ -548,33 +548,7 @@ final class OverlapResolverStage implements ClusterConsolidationStageInterface
 
     private function extractPhashMedian(ClusterDraft $draft): ?float
     {
-        $params    = $draft->getParams();
-        $selection = $params['member_selection'] ?? null;
-
-        if (!is_array($selection)) {
-            return null;
-        }
-
-        $hashSamples = $selection['hash_samples'] ?? null;
-
-        if (!is_array($hashSamples) || $hashSamples === []) {
-            return null;
-        }
-
-        $values = [];
-
-        foreach ($hashSamples as $hash) {
-            if (!is_string($hash)) {
-                continue;
-            }
-
-            if ($hash === '') {
-                continue;
-            }
-
-            $normalized = strtolower(substr($hash, 0, 16));
-            $values[]   = hexdec($normalized);
-        }
+        $values = array_map(hexdec(...), $this->phashSamplePrefixes($draft));
 
         if ($values === []) {
             return null;

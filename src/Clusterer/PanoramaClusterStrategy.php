@@ -14,7 +14,7 @@ namespace MagicSunday\Memories\Clusterer;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\Contract\ProgressAwareClusterStrategyInterface;
 use MagicSunday\Memories\Clusterer\Service\DefaultClusterProgressTrait;
-use MagicSunday\Memories\Clusterer\Service\MediaFilterTrait;
+use MagicSunday\Memories\Clusterer\Service\PanoramaCandidateTrait;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Utility\MediaMath;
 
@@ -28,7 +28,7 @@ use function usort;
 final readonly class PanoramaClusterStrategy implements ClusterStrategyInterface, ProgressAwareClusterStrategyInterface
 {
     use DefaultClusterProgressTrait;
-    use MediaFilterTrait;
+    use PanoramaCandidateTrait;
 
     public function __construct(
         private float $minAspect = 2.4,     // width / height threshold
@@ -61,35 +61,7 @@ final readonly class PanoramaClusterStrategy implements ClusterStrategyInterface
     public function cluster(array $items): array
     {
         /** @var list<Media> $cand */
-        $cand = $this->filterTimestampedItemsBy(
-            $items,
-            function (Media $m): bool {
-                $flag = $m->isPanorama();
-
-                if ($flag === true) {
-                    return true;
-                }
-
-                if ($flag === false) {
-                    return false;
-                }
-
-                $w = $m->getWidth();
-                $h = $m->getHeight();
-
-                if ($w === null || $h === null || $w <= 0 || $h <= 0) {
-                    return false;
-                }
-
-                if ($w <= $h) {
-                    return false;
-                }
-
-                $ratio = (float) $w / (float) $h;
-
-                return $ratio >= $this->minAspect;
-            }
-        );
+        $cand = $this->filterPanoramaCandidates($items, $this->minAspect);
 
         if (count($cand) < $this->minItemsPerRun) {
             return [];

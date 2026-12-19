@@ -15,14 +15,13 @@ use MagicSunday\Memories\Adapter\Metadata\FfmpegVideoPosterFrameExtractor;
 use MagicSunday\Memories\Adapter\Metadata\PreferredImageAdapterFactory;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Metadata\PerceptualHashExtractor;
+use MagicSunday\Memories\Test\Support\Fixtures\PosterFrameStubFixture;
 use MagicSunday\Memories\Test\Support\GdColorAllocationTrait;
+use MagicSunday\Memories\Test\Support\PerceptualHashFixture;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use Symfony\Component\Process\Process;
-use Throwable;
 
-use function base_convert;
 use function chr;
 use function file_get_contents;
 use function file_put_contents;
@@ -32,9 +31,6 @@ use function imagefilledrectangle;
 use function imagejpeg;
 use function imagerotate;
 use function is_file;
-use function max;
-use function sprintf;
-use function str_pad;
 use function strlen;
 use function substr;
 use function sys_get_temp_dir;
@@ -81,7 +77,7 @@ final class PerceptualHashExtractorTest extends TestCase
             self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $phash);
             self::assertLessThanOrEqual(
                 self::PHASH_TOLERANCE_BITS,
-                $this->calculateHammingDistance('942a01442c9b996343c1becc632c9a7b', $phash),
+                PerceptualHashFixture::hammingDistance('942a01442c9b996343c1becc632c9a7b', $phash),
                 'Gradient-image pHash drifted beyond the near-duplicate tolerance from the reference.',
             );
 
@@ -114,7 +110,7 @@ final class PerceptualHashExtractorTest extends TestCase
         $ffmpeg  = $this->fixturePath('bin/mock-ffmpeg');
         $ffprobe = $this->fixturePath('bin/mock-ffprobe');
 
-        $this->skipUnlessPosterStubIsExecutable($ffmpeg);
+        PosterFrameStubFixture::skipUnlessExecutable($ffmpeg);
 
         try {
             $media = $this->makeMedia(
@@ -136,7 +132,7 @@ final class PerceptualHashExtractorTest extends TestCase
             self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $phash);
             self::assertLessThanOrEqual(
                 self::PHASH_TOLERANCE_BITS,
-                $this->calculateHammingDistance('d059af7420d10949cfd82a170af08d0d', $phash),
+                PerceptualHashFixture::hammingDistance('d059af7420d10949cfd82a170af08d0d', $phash),
                 'Poster-frame pHash drifted beyond the near-duplicate tolerance from the reference.',
             );
             self::assertSame(substr($phash, 0, 16), $media->getPhashPrefix());
@@ -324,98 +320,5 @@ final class PerceptualHashExtractorTest extends TestCase
         if (file_put_contents($path, $rewritten) === false) {
             self::fail('Unable to write EXIF-tagged rotated image.');
         }
-    }
-
-    /**
-     * Skips the test unless the mock ffmpeg poster stub can actually emit a JPEG
-     * in this environment.
-     *
-     * The stub uses a "#!/usr/bin/env php" shebang; when that interpreter has no
-     * GD extension (for instance under a hardened CLI that disables ini loading)
-     * it cannot produce a poster frame and the extractor legitimately yields no
-     * hash. That is an environment limitation, not a regression, so the test is
-     * skipped rather than failed. Environments with a GD-capable interpreter run
-     * the assertions normally.
-     *
-     * @param string $ffmpeg Absolute path to the mock ffmpeg stub
-     */
-    private function skipUnlessPosterStubIsExecutable(string $ffmpeg): void
-    {
-        $probe = tempnam(sys_get_temp_dir(), 'poster_probe_');
-
-        if ($probe === false) {
-            self::markTestSkipped('Unable to create a poster-frame probe file.');
-        }
-
-        $posterProbe = $probe . '.jpg';
-        unlink($probe);
-
-        $process = new Process([$ffmpeg, $posterProbe]);
-
-        try {
-            $process->run();
-        } catch (Throwable $throwable) {
-            self::markTestSkipped(sprintf(
-                'The poster-frame ffmpeg stub cannot be executed here: %s',
-                $throwable->getMessage(),
-            ));
-        }
-
-        $produced = $process->isSuccessful() && is_file($posterProbe);
-
-        if (is_file($posterProbe)) {
-            unlink($posterProbe);
-        }
-
-        if (!$produced) {
-            self::markTestSkipped(
-                'The poster-frame ffmpeg stub is unavailable in this environment '
-                . '(its "#!/usr/bin/env php" interpreter cannot emit a JPEG, e.g. the GD extension is disabled).'
-            );
-        }
-    }
-
-    /**
-     * Counts the differing bits between two hex-encoded perceptual hashes.
-     *
-     * @param string $left  First hex-encoded hash
-     * @param string $right Second hex-encoded hash
-     *
-     * @return int Hamming distance in bits
-     */
-    private function calculateHammingDistance(string $left, string $right): int
-    {
-        $length = max(strlen($left), strlen($right));
-        $left   = str_pad($left, $length, '0');
-        $right  = str_pad($right, $length, '0');
-
-        $distance = 0;
-
-        for ($index = 0; $index < $length; ++$index) {
-            $leftNibble  = (int) base_convert($left[$index], 16, 10);
-            $rightNibble = (int) base_convert($right[$index], 16, 10);
-            $distance += $this->bitCount($leftNibble ^ $rightNibble);
-        }
-
-        return $distance;
-    }
-
-    /**
-     * Counts the set bits in the given value.
-     *
-     * @param int $value Value to inspect
-     *
-     * @return int Number of set bits
-     */
-    private function bitCount(int $value): int
-    {
-        $count = 0;
-
-        while ($value > 0) {
-            $count += $value & 1;
-            $value >>= 1;
-        }
-
-        return $count;
     }
 }

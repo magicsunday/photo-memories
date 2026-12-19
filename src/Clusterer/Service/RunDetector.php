@@ -221,47 +221,9 @@ final class RunDetector implements VacationRunDetectorInterface
             fn (string $key): int => $this->minItemsPerDay,
         );
 
-        for ($i = 0; $i < $countKeys; ++$i) {
-            $key      = $keys[$i];
-            $features = $metadata[$key];
+        $this->promoteTransitAdjacency($isAwayCandidate, $keys, $metadata);
 
-            if ($isAwayCandidate[$key] ?? false) {
-                continue;
-            }
-
-            if ($features['transitHeavy'] === false) {
-                continue;
-            }
-
-            $prevIsAway = $i > 0 && ($isAwayCandidate[$keys[$i - 1]] ?? false);
-            $nextIsAway = $i + 1 < $countKeys && ($isAwayCandidate[$keys[$i + 1]] ?? false);
-
-            if ($prevIsAway || $nextIsAway) {
-                $isAwayCandidate[$key] = true;
-            }
-        }
-
-        foreach ($keys as $key) {
-            if (($isAwayCandidate[$key] ?? false) === false) {
-                continue;
-            }
-
-            $features = $metadata[$key];
-
-            if ($features['dominantInsideHome']) {
-                $isAwayCandidate[$key] = false;
-
-                continue;
-            }
-
-            if (
-                $features['hasGpsAnchors'] === false
-                && $features['transitHeavy'] === false
-                && $features['hasStaypointDwell'] === false
-            ) {
-                $isAwayCandidate[$key] = false;
-            }
-        }
+        $this->pruneUnsupportedAwayCandidates($isAwayCandidate, $keys, $metadata);
 
         $initialRuns = $this->collectRuns($keys, $isAwayCandidate, $indexByKey, $days);
 
@@ -338,27 +300,7 @@ final class RunDetector implements VacationRunDetectorInterface
 
             $this->promoteTransitAdjacency($isAwayCandidate, $keys, $metadata);
 
-            foreach ($keys as $key) {
-                if (($isAwayCandidate[$key] ?? false) === false) {
-                    continue;
-                }
-
-                $features = $metadata[$key];
-
-                if ($features['dominantInsideHome']) {
-                    $isAwayCandidate[$key] = false;
-
-                    continue;
-                }
-
-                if (
-                    $features['hasGpsAnchors'] === false
-                    && $features['transitHeavy'] === false
-                    && $features['hasStaypointDwell'] === false
-                ) {
-                    $isAwayCandidate[$key] = false;
-                }
-            }
+            $this->pruneUnsupportedAwayCandidates($isAwayCandidate, $keys, $metadata);
         }
 
         return $this->collectRuns($keys, $isAwayCandidate, $indexByKey, $days);
@@ -664,6 +606,36 @@ final class RunDetector implements VacationRunDetectorInterface
 
             if ($prevIsAway || $nextIsAway) {
                 $isAwayCandidate[$key] = true;
+            }
+        }
+    }
+
+    /**
+     * @param array<string, bool>                                                                                              $isAwayCandidate
+     * @param list<string>                                                                                                     $keys
+     * @param array<string, array{dominantInsideHome: bool, hasGpsAnchors: bool, transitHeavy: bool, hasStaypointDwell: bool}> $metadata
+     */
+    private function pruneUnsupportedAwayCandidates(array &$isAwayCandidate, array $keys, array $metadata): void
+    {
+        foreach ($keys as $key) {
+            if (($isAwayCandidate[$key] ?? false) === false) {
+                continue;
+            }
+
+            $features = $metadata[$key];
+
+            if ($features['dominantInsideHome']) {
+                $isAwayCandidate[$key] = false;
+
+                continue;
+            }
+
+            if (
+                $features['hasGpsAnchors'] === false
+                && $features['transitHeavy'] === false
+                && $features['hasStaypointDwell'] === false
+            ) {
+                $isAwayCandidate[$key] = false;
             }
         }
     }

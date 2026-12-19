@@ -28,6 +28,7 @@ use function sha1;
 use function sort;
 use function sprintf;
 use function strtolower;
+use function substr;
 
 use const SORT_NUMERIC;
 
@@ -36,6 +37,39 @@ use const SORT_NUMERIC;
  */
 trait StageSupportTrait
 {
+    /** @return list<string> */
+    protected function phashSamplePrefixes(ClusterDraft $draft): array
+    {
+        $params    = $draft->getParams();
+        $selection = $params['member_selection'] ?? null;
+
+        if (!is_array($selection)) {
+            return [];
+        }
+
+        $hashSamples = $selection['hash_samples'] ?? null;
+
+        if (!is_array($hashSamples) || $hashSamples === []) {
+            return [];
+        }
+
+        $values = [];
+
+        foreach ($hashSamples as $hash) {
+            if (!is_string($hash)) {
+                continue;
+            }
+
+            if ($hash === '') {
+                continue;
+            }
+
+            $values[] = strtolower(substr($hash, 0, 16));
+        }
+
+        return $values;
+    }
+
     /**
      * @param list<int> $members
      *

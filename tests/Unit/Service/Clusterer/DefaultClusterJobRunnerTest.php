@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Test\Unit\Service\Clusterer;
 
 use ArrayObject;
+use Doctrine\DBAL\Connection;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
 use MagicSunday\Memories\Contract\Clusterer\ClusterConsolidatorInterface;
 use MagicSunday\Memories\Contract\Clusterer\ClusterPersistenceInterface;
@@ -26,6 +27,7 @@ use MagicSunday\Memories\Test\Support\ClusterJobReadQueryFixtures;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Traversable;
 
 use function iterator_to_array;
@@ -238,6 +240,41 @@ final class DefaultClusterJobRunnerTest extends TestCase
         self::assertSame(0, $result->getPersistedCount());
         self::assertSame(0, $result->getDeletedCount());
         self::assertFalse($result->isDryRun());
+    }
+
+    #[Test]
+    #[TestWith([false], 'no generated drafts')]
+    #[TestWith([true], 'no drafts after consolidation')]
+    public function replacingAnEmptyResultCommitsTheDeletion(bool $hasDraft): void
+    {
+        $media = new Media('indexed.jpg', 'checksum-indexed', 1);
+        $media->setFeatureVersion(MetadataFeatureVersion::CURRENT);
+        $entityManager = $this->createMediaReadEntityManager([$media]);
+        $entityManager->method('getConnection')->willReturn(self::createStub(Connection::class));
+        $entityManager->expects($this->once())->method('beginTransaction');
+        $entityManager->expects($this->once())->method('commit');
+        $entityManager->expects($this->never())->method('rollback');
+
+        $clusterer = $this->createMock(HybridClustererInterface::class);
+        $clusterer->expects($this->once())->method('countStrategies')->willReturn(1);
+        $clusterer->expects($this->once())->method('build')->willReturn($hasDraft
+            ? [new ClusterDraft('fixture', [], ['lat' => 0.0, 'lon' => 0.0], [1])]
+            : []);
+
+        $consolidator = $this->createMock(ClusterConsolidatorInterface::class);
+        $consolidator->expects($this->exactly($hasDraft ? 1 : 0))->method('consolidate')->willReturn([]);
+
+        $persistence = $this->createMock(ClusterPersistenceInterface::class);
+        $persistence->expects($this->once())->method('deleteAll')->willReturn(4);
+        $persistence->expects($this->never())->method('persistStreaming');
+
+        $runner = new DefaultClusterJobRunner($entityManager, $clusterer, $consolidator, $persistence);
+        $result = $runner->run(new ClusterJobOptions(false, null, null, true), new NullProgressReporter());
+
+        self::assertSame($hasDraft ? 1 : 0, $result->getDraftCount());
+        self::assertSame(0, $result->getConsolidatedCount());
+        self::assertSame(0, $result->getPersistedCount());
+        self::assertSame(4, $result->getDeletedCount());
     }
 
     /**
