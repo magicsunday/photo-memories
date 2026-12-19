@@ -11,9 +11,9 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Indexing\Support;
 
+use MagicSunday\Memories\Contract\Indexing\MediaIngestionTelemetryInterface;
 use MagicSunday\Memories\Entity\Enum\TimeSource;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionTelemetryInterface;
 
 use function array_key_exists;
 use function is_string;

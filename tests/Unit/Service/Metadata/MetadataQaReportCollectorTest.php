@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Service\Metadata;
 
-use MagicSunday\Memories\Service\Metadata\MetadataQaInspectionResult;
+use MagicSunday\Memories\Model\Metadata\MetadataQaInspectionResult;
 use MagicSunday\Memories\Service\Metadata\MetadataQaReportCollector;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;

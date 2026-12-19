@@ -9,12 +9,12 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Clusterer\Pipeline;
+namespace MagicSunday\Memories\Contract;
 
 use MagicSunday\Memories\Entity\Media;
 
 /**
- * Abstraction used by the member quality ranking stage to fetch media entities.
+ * Read port for looking up media used by cluster member processing.
  */
 interface MemberMediaLookupInterface
 {

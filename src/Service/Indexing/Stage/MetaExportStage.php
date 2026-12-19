@@ -13,11 +13,11 @@ namespace MagicSunday\Memories\Service\Indexing\Stage;
 
 use DateTimeInterface;
 use JsonException;
+use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
 use MagicSunday\Memories\Entity\Location;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionStageInterface;
-use MagicSunday\Memories\Service\Metadata\MetadataQaInspectionResult;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
+use MagicSunday\Memories\Model\Metadata\MetadataQaInspectionResult;
 use RuntimeException;
 
 use function dirname;

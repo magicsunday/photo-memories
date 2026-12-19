@@ -9,7 +9,9 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Indexing\Contract;
+namespace MagicSunday\Memories\Contract\Indexing;
+
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 
 /**
  * Interface FinalizableMediaIngestionStageInterface.

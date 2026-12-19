@@ -55,7 +55,7 @@ services:
             $enabled: '%memories.monitoring.enabled%'
             $schemaVersion: '%memories.monitoring.schema_version%'
 
-    MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface:
+    MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface:
         alias: MagicSunday\Memories\Service\Monitoring\FileJobMonitoringEmitter
 
     MagicSunday\Memories\Service\Explainability\ClusterModelCardWriter:
@@ -146,7 +146,7 @@ services:
             $outroFadeDuration: '%memories.slideshow.outro_fade_s%'
             $beatGridStep: '%memories.slideshow.beat_grid_step%'
             $audioTargetLoudness: '%memories.slideshow.audio_loudness_lufs%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
             $allowUnstableTransitions: '%memories.slideshow.transitions_unstable_enabled%'
             $deterministicSeed: '%memories.slideshow.seed%'
 
@@ -166,7 +166,7 @@ services:
             $storyboardWriter: '@MagicSunday\Memories\Service\Slideshow\SlideshowStoryboardWriter'
             $transitions: '%memories.slideshow.transitions%'
             $musicTrack: '%memories.slideshow.music_path%'
-            $monitoringEmitter: '@MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
             $slideDurationJitterLower: '%memories.slideshow.image_duration_jitter_lower_s%'
             $slideDurationJitterUpper: '%memories.slideshow.image_duration_jitter_upper_s%'
             $transitionDurationJitterLower: '%memories.slideshow.transition_duration_jitter_lower_s%'
@@ -185,7 +185,7 @@ services:
         tags:
             - { name: 'memories.metadata_extractor', priority: 190 }
 
-    MagicSunday\Memories\Service\Metadata\Exif\Contract\ExifValueAccessorInterface:
+    MagicSunday\Memories\Contract\Metadata\ExifValueAccessorInterface:
         alias: MagicSunday\Memories\Service\Metadata\Exif\DefaultExifValueAccessor
 
     MagicSunday\Memories\Service\Metadata\XmpIptcExtractor:
@@ -278,7 +278,7 @@ services:
             $minSize: '%memories.face_detection.min_size%'
             $timeout: '%memories.face_detection.timeout%'
 
-    MagicSunday\Memories\Service\Metadata\Support\FaceDetectionBackendInterface:
+    MagicSunday\Memories\Contract\Metadata\FaceDetectionBackendInterface:
         alias: MagicSunday\Memories\Service\Metadata\Support\CommandLineFaceDetectionBackend
 
     MagicSunday\Memories\Service\Metadata\Quality\MediaQualityAggregator:
@@ -930,7 +930,7 @@ services:
             $memberSelector: '@MagicSunday\Memories\Clusterer\Selection\MemberSelectorInterface'
             $selectionProfiles: '@MagicSunday\Memories\Clusterer\Selection\SelectionProfileProvider'
             $storyTitleBuilder: '@MagicSunday\Memories\Service\Clusterer\Title\StoryTitleBuilder'
-            $monitoringEmitter: '@MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
 
     MagicSunday\Memories\Clusterer\Contract\VacationScoreCalculatorInterface:
         alias: MagicSunday\Memories\Clusterer\Service\VacationScoreCalculator
@@ -1067,7 +1067,7 @@ services:
 
     MagicSunday\Memories\Service\Clusterer\ClusterPersistenceService:
         arguments:
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
 
     MagicSunday\Memories\Service\Clusterer\Pipeline\FilterNormalizationStage:
         arguments:
@@ -1075,7 +1075,7 @@ services:
             $minSize: '%memories.cluster.consolidate.min_size%'
             $requireValidTime: '%memories.cluster.consolidate.require_valid_time%'
             $minValidYear: '%memories.cluster.consolidate.min_valid_year%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 500 }
 
@@ -1088,17 +1088,17 @@ services:
 
     MagicSunday\Memories\Service\Clusterer\Pipeline\MemberCurationStage:
         arguments:
-            $mediaLookup: '@MagicSunday\Memories\Service\Clusterer\Pipeline\MemberMediaLookupInterface'
+            $mediaLookup: '@MagicSunday\Memories\Contract\MemberMediaLookupInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 425 }
 
-    MagicSunday\Memories\Service\Clusterer\Pipeline\MemberMediaLookupInterface:
+    MagicSunday\Memories\Contract\MemberMediaLookupInterface:
         alias: MagicSunday\Memories\Repository\MediaRepository
 
     MagicSunday\Memories\Service\Clusterer\Pipeline\DuplicateCollapseStage:
         arguments:
             $keepOrder: '%memories.cluster.consolidate.keep_order%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 400 }
 
@@ -1116,7 +1116,7 @@ services:
             $overlapDropThreshold: '%memories.cluster.consolidate.overlap_drop_threshold%'
             $keepOrder: '%memories.cluster.consolidate.keep_order%'
             $classificationPriority: '%memories.cluster.consolidate.classification_priority%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 325 }
 
@@ -1125,7 +1125,7 @@ services:
             $mergeThreshold: '%memories.cluster.consolidate.overlap_merge_threshold%'
             $dropThreshold: '%memories.cluster.consolidate.overlap_drop_threshold%'
             $keepOrder: '%memories.cluster.consolidate.keep_order%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 300 }
 
@@ -1133,7 +1133,7 @@ services:
         arguments:
             $annotateOnly: '%memories.cluster.consolidate.annotate_only%'
             $minUniqueShare: '%memories.cluster.consolidate.min_unique_share%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 200 }
 
@@ -1143,7 +1143,7 @@ services:
             $keepOrder: '%memories.cluster.consolidate.keep_order%'
             $algorithmGroups: '%memories.cluster.consolidate.groups%'
             $defaultAlgorithmGroup: '%memories.cluster.consolidate.default_group%'
-            $monitoringEmitter: '@?MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface'
+            $monitoringEmitter: '@?MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface'
         tags:
             - { name: 'memories.cluster_consolidation.stage', priority: 100 }
 

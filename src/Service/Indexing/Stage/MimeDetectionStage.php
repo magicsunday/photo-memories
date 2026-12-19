@@ -12,9 +12,9 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Indexing\Stage;
 
 use finfo;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionStageInterface;
-use MagicSunday\Memories\Service\Metadata\Support\MediaFormatGuesser;
+use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
+use MagicSunday\Memories\Support\MediaFormatGuesser;
 use Throwable;
 
 use function in_array;

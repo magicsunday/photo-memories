@@ -9,10 +9,10 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Indexing\Contract;
+namespace MagicSunday\Memories\Model\Indexing;
 
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\MetadataQaInspectionResult;
+use MagicSunday\Memories\Model\Metadata\MetadataQaInspectionResult;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**

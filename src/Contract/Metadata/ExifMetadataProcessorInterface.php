@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Metadata\Exif\Contract;
+namespace MagicSunday\Memories\Contract\Metadata;
 
 use MagicSunday\Memories\Entity\Media;
 

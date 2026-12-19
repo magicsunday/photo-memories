@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Metadata\Support;
+namespace MagicSunday\Memories\Model\Metadata;
 
 use InvalidArgumentException;
 

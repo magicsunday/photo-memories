@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Monitoring\Contract;
+namespace MagicSunday\Memories\Contract\Monitoring;
 
 use Stringable;
 

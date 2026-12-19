@@ -42,7 +42,7 @@ Die Konsolidierung der Index-Logs erfolgt jetzt über strukturierte JSON-Zeilen.
 
 Ein neuer `MetadataQaReportCollector` sammelt fehlende Features, Vorschläge und Widersprüche während der Indexierung. `TimeStage` speist QA-Ergebnisse direkt ein, und `IndexCommand` rendert nach Abschluss einen konsolidierten Report inkl. Beispieldateien und Maßnahmenempfehlungen.【F:src/Service/Metadata/MetadataQaReportCollector.php†L1-L168】【F:src/Service/Indexing/Stage/TimeStage.php†L19-L96】【F:src/Command/IndexCommand.php†L1-L157】 Entwickler können den Bericht auch in Tests auswerten.【F:tests/Unit/Service/Metadata/MetadataQaReportCollectorTest.php†L1-L66】【F:tests/Integration/Service/Indexing/MetadataPipelineQaIntegrationTest.php†L1-L112】
 
-- [x] `MetadataQaInspector` um strukturierte Ergebnisse erweitern (statt Log-Zeilen), damit der Indexprozess maschinell reagieren kann.【F:src/Service/Metadata/MetadataQaInspector.php†L24-L78】【F:src/Service/Metadata/MetadataQaInspectionResult.php†L13-L69】【F:src/Service/Indexing/Contract/MediaIngestionContext.php†L19-L214】【F:src/Service/Indexing/Stage/TimeStage.php†L19-L87】
+- [x] `MetadataQaInspector` um strukturierte Ergebnisse erweitern (statt Log-Zeilen), damit der Indexprozess maschinell reagieren kann.【F:src/Service/Metadata/MetadataQaInspector.php†L24-L78】【F:src/Model/Metadata/MetadataQaInspectionResult.php†L13-L69】【F:src/Model/Indexing/MediaIngestionContext.php†L19-L214】【F:src/Service/Indexing/Stage/TimeStage.php†L19-L87】
 - [x] Einheitliches Index-Log-Schema definieren und in allen Extractoren anwenden (aktuell schreiben nur ausgewählte Klassen aggregierte Meldungen).
 - [x] Dashboards/Reports für fehlende oder widersprüchliche Metadaten erstellen (z. B. Tageszeit ohne Zeitzone, Golden Hour ohne GPS).
 

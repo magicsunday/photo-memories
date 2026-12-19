@@ -9,7 +9,9 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Metadata\Support;
+namespace MagicSunday\Memories\Contract\Metadata;
+
+use MagicSunday\Memories\Model\Metadata\FaceDetectionResult;
 
 use MagicSunday\Memories\Entity\Media;
 

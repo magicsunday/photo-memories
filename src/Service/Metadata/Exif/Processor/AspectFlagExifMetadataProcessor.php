@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Metadata\Exif\Processor;
 
+use MagicSunday\Memories\Contract\Metadata\ExifMetadataProcessorInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Metadata\Exif\Contract\ExifMetadataProcessorInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 
 /**

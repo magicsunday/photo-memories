@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Metadata\Exif\Value;
+namespace MagicSunday\Memories\Model\Metadata;
 
 /**
  * Represents normalized GPS information extracted from EXIF data.

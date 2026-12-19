@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Clusterer\Contract;
+namespace MagicSunday\Memories\Contract\Clusterer;
 
 /**
  * Reports progress during the post-processing stages of the cluster build.

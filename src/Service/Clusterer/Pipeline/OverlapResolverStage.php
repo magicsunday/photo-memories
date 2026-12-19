@@ -13,8 +13,8 @@ namespace MagicSunday\Memories\Service\Clusterer\Pipeline;
 
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
+use MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface;
 use MagicSunday\Memories\Service\Clusterer\Contract\ClusterConsolidationStageInterface;
-use MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface;
 
 use function abs;
 use function array_diff;

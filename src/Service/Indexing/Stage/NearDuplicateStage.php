@@ -13,11 +13,11 @@ namespace MagicSunday\Memories\Service\Indexing\Stage;
 
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
+use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Repository\MediaDuplicateRepository;
 use MagicSunday\Memories\Repository\MediaRepository;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionStageInterface;
 
 /**
  * Detects perceptually similar media and records their Hamming distance.

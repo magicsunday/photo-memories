@@ -9,12 +9,16 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Indexing\Contract;
+namespace MagicSunday\Memories\Model;
 
 /**
- * Interface MediaIngestionStageInterface.
+ * Version of the feature schema stored on indexed media.
  */
-interface MediaIngestionStageInterface
+final class MediaFeatureSchema
 {
-    public function process(MediaIngestionContext $context): MediaIngestionContext;
+    public const int PIPELINE_VERSION = 1;
+
+    private function __construct()
+    {
+    }
 }

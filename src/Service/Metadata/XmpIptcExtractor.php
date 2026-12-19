@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Metadata;
 
+use MagicSunday\Memories\Contract\Indexing\MediaIngestionTelemetryInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionTelemetryInterface;
 
 use function array_merge;
 use function array_unique;

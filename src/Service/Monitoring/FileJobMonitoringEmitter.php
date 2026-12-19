@@ -13,7 +13,7 @@ namespace MagicSunday\Memories\Service\Monitoring;
 
 use DateTimeImmutable;
 use JsonException;
-use MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface;
+use MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface;
 use Stringable;
 
 use function array_key_exists;

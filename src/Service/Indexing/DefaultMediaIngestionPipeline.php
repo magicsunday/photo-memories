@@ -11,11 +11,11 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Indexing;
 
+use MagicSunday\Memories\Contract\Indexing\FinalizableMediaIngestionStageInterface;
+use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
+use MagicSunday\Memories\Contract\Indexing\MediaIngestionTelemetryInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Indexing\Contract\FinalizableMediaIngestionStageInterface;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionStageInterface;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionTelemetryInterface;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Service\Indexing\Support\MediaIngestionTelemetryCollector;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;

@@ -12,10 +12,10 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Indexing\Stage;
 
 use Doctrine\ORM\EntityManagerInterface;
+use MagicSunday\Memories\Contract\Indexing\FinalizableMediaIngestionStageInterface;
+use MagicSunday\Memories\Contract\Indexing\MediaIngestionStageInterface;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Repository\MediaRepository;
-use MagicSunday\Memories\Service\Indexing\Contract\FinalizableMediaIngestionStageInterface;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionStageInterface;
 use MagicSunday\Memories\Service\Indexing\Support\PersistedMediaTracker;
 use MagicSunday\Memories\Service\Metadata\BurstDetector;
 use MagicSunday\Memories\Service\Metadata\LivePairLinker;

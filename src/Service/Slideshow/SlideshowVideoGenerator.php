@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Slideshow;
 
-use MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface;
+use MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 use RuntimeException;

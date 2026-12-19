@@ -13,9 +13,9 @@ namespace MagicSunday\Memories\Test\Unit\Service\Indexing\Stage;
 
 use Doctrine\ORM\EntityManagerInterface;
 use MagicSunday\Memories\Entity\MediaDuplicate;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Repository\MediaDuplicateRepository;
 use MagicSunday\Memories\Repository\MediaRepository;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
 use MagicSunday\Memories\Service\Indexing\Stage\NearDuplicateStage;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;

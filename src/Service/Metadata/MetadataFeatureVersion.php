@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata;
 
 use InvalidArgumentException;
+use MagicSunday\Memories\Model\MediaFeatureSchema;
 use MagicSunday\Memories\Service\Metadata\Feature\MetadataFeatureMigrationInterface;
 
 /**
@@ -19,7 +20,7 @@ use MagicSunday\Memories\Service\Metadata\Feature\MetadataFeatureMigrationInterf
  */
 final class MetadataFeatureVersion
 {
-    public const int PIPELINE_VERSION = 1;
+    public const int PIPELINE_VERSION = MediaFeatureSchema::PIPELINE_VERSION;
 
     /**
      * @var array<string, array{version: int, migration: class-string<MetadataFeatureMigrationInterface>|null}>

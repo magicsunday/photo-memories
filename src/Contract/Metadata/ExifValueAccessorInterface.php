@@ -9,10 +9,10 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Metadata\Exif\Contract;
+namespace MagicSunday\Memories\Contract\Metadata;
 
 use DateTimeImmutable;
-use MagicSunday\Memories\Service\Metadata\Exif\Value\GpsMetadata;
+use MagicSunday\Memories\Model\Metadata\GpsMetadata;
 
 /**
  * Provides strongly typed accessors for common EXIF value conversions.

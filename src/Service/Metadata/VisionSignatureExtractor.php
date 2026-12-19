@@ -13,11 +13,11 @@ namespace MagicSunday\Memories\Service\Metadata;
 
 use ImagickException;
 use InvalidArgumentException;
+use MagicSunday\Memories\Contract\Metadata\ImageAdapterInterface;
 use MagicSunday\Memories\Entity\Media;
 use MagicSunday\Memories\Service\Metadata\Quality\MediaQualityAggregator;
 use MagicSunday\Memories\Service\Metadata\Support\GdImageAdapter;
 use MagicSunday\Memories\Service\Metadata\Support\GdImageToolsTrait;
-use MagicSunday\Memories\Service\Metadata\Support\ImageAdapterInterface;
 use MagicSunday\Memories\Service\Metadata\Support\ImagickImageAdapter;
 use MagicSunday\Memories\Service\Metadata\Support\VideoPosterFrameTrait;
 use MagicSunday\Memories\Support\FeatureFlagProviderInterface;

@@ -11,9 +11,9 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Unit\Service\Clusterer;
 
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterBuildProgressCallbackInterface;
-use MagicSunday\Memories\Service\Clusterer\Contract\ProgressHandleInterface;
-use MagicSunday\Memories\Service\Clusterer\Contract\ProgressReporterInterface;
+use MagicSunday\Memories\Contract\Clusterer\ClusterBuildProgressCallbackInterface;
+use MagicSunday\Memories\Contract\Clusterer\ProgressHandleInterface;
+use MagicSunday\Memories\Contract\Clusterer\ProgressReporterInterface;
 use MagicSunday\Memories\Service\Clusterer\DefaultClusterJobRunner;
 use MagicSunday\Memories\Service\Clusterer\ProgressReporterClusterBuildListener;
 use MagicSunday\Memories\Test\TestCase;

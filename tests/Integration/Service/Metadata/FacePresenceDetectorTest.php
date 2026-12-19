@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Test\Integration\Service\Metadata;
 
+use MagicSunday\Memories\Contract\Metadata\FaceDetectionBackendInterface;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Metadata\FaceDetectionResult;
 use MagicSunday\Memories\Service\Metadata\FacePresenceDetector;
-use MagicSunday\Memories\Service\Metadata\Support\FaceDetectionBackendInterface;
-use MagicSunday\Memories\Service\Metadata\Support\FaceDetectionResult;
 use MagicSunday\Memories\Test\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;

@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace MagicSunday\Memories\Service\Metadata\Support;
+namespace MagicSunday\Memories\Contract\Metadata;
 
 /**
  * Lightweight image adapter abstraction for pixel access and resizing.

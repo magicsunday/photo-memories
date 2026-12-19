@@ -14,8 +14,8 @@ namespace MagicSunday\Memories\Service\Clusterer\Scoring;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use MagicSunday\Memories\Clusterer\ClusterDraft;
+use MagicSunday\Memories\Contract\Clusterer\ClusterBuildProgressCallbackInterface;
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Clusterer\Contract\ClusterBuildProgressCallbackInterface;
 use MagicSunday\Memories\Service\Feed\FeedUserPreferences;
 
 use function array_keys;

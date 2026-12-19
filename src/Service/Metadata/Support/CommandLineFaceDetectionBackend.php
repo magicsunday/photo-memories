@@ -11,7 +11,9 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Service\Metadata\Support;
 
+use MagicSunday\Memories\Contract\Metadata\FaceDetectionBackendInterface;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Metadata\FaceDetectionResult;
 use Symfony\Component\Process\Process;
 use Throwable;
 

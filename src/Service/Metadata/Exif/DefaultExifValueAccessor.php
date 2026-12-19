@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata\Exif;
 
 use DateTimeImmutable;
-use MagicSunday\Memories\Service\Metadata\Exif\Contract\ExifValueAccessorInterface;
-use MagicSunday\Memories\Service\Metadata\Exif\Value\GpsMetadata;
+use MagicSunday\Memories\Contract\Metadata\ExifValueAccessorInterface;
+use MagicSunday\Memories\Model\Metadata\GpsMetadata;
 use Throwable;
 
 use function array_pad;

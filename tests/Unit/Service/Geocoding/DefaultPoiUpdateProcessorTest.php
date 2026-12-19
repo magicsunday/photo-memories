@@ -12,10 +12,10 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Test\Unit\Service\Geocoding;
 
 use Doctrine\ORM\EntityManagerInterface;
+use MagicSunday\Memories\Contract\Monitoring\JobMonitoringEmitterInterface;
 use MagicSunday\Memories\Entity\Location;
 use MagicSunday\Memories\Service\Geocoding\DefaultPoiUpdateProcessor;
 use MagicSunday\Memories\Service\Geocoding\PoiEnsurerInterface;
-use MagicSunday\Memories\Service\Monitoring\Contract\JobMonitoringEmitterInterface;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;

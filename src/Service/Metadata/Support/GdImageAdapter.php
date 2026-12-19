@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Service\Metadata\Support;
 
 use GdImage;
+use MagicSunday\Memories\Contract\Metadata\ImageAdapterInterface;
 use Throwable;
 
 use function file_get_contents;

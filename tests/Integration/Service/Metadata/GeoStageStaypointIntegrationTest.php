@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace MagicSunday\Memories\Test\Integration\Service\Metadata;
 
 use MagicSunday\Memories\Entity\Media;
-use MagicSunday\Memories\Service\Indexing\Contract\MediaIngestionContext;
+use MagicSunday\Memories\Model\Indexing\MediaIngestionContext;
 use MagicSunday\Memories\Service\Indexing\Stage\GeoStage;
 use MagicSunday\Memories\Service\Metadata\Contract\StaypointCandidateProviderInterface;
 use MagicSunday\Memories\Service\Metadata\GeoFeatureEnricher;

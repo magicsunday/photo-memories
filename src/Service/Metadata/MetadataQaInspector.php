@@ -13,6 +13,7 @@ namespace MagicSunday\Memories\Service\Metadata;
 
 use DateTimeImmutable;
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Metadata\MetadataQaInspectionResult;
 
 /**
  * Validates that mandatory time related metadata has been enriched.
