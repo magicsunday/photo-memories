@@ -132,57 +132,13 @@ final readonly class InitializationStage implements DaySummaryStageInterface
             $offsetMinutes = intdiv($local->getOffset(), 60);
             $timezoneName  = $mediaTimezone->getName();
 
-            $summaries[$date] ??= [
-                'date'                    => $date,
-                'members'                 => [],
-                'gpsMembers'              => [],
-                'maxDistanceKm'           => 0.0,
-                'distanceSum'             => 0.0,
-                'distanceCount'           => 0,
-                'avgDistanceKm'           => 0.0,
-                'travelKm'                => 0.0,
-                'maxSpeedKmh'             => 0.0,
-                'avgSpeedKmh'             => 0.0,
-                'hasHighSpeedTransit'     => false,
-                'countryCodes'            => [],
-                'timezoneOffsets'         => [],
-                'localTimezoneIdentifier' => $timezoneName,
-                'localTimezoneOffset'     => $offsetMinutes,
-                'tourismHits'             => 0,
-                'poiSamples'              => 0,
-                'tourismRatio'            => 0.0,
-                'hasAirportPoi'           => false,
-                'weekday'                 => (int) $local->format('N'),
-                'photoCount'              => 0,
-                'densityZ'                => 0.0,
-                'isAwayCandidate'         => false,
-                'sufficientSamples'       => false,
-                'spotClusters'            => [],
-                'spotNoise'               => [],
-                'spotCount'               => 0,
-                'spotNoiseSamples'        => 0,
-                'spotDensity'             => 0.0,
-                'spotDwellSeconds'        => 0,
-                'staypoints'              => [],
-                'staypointIndex'          => StaypointIndex::empty(),
-                'staypointCounts'         => [],
-                'staypointCount'          => 0,
-                'staypointDwellSeconds'   => 0,
-                'dominantStaypoints'      => [],
-                'primaryStaypointKey'     => null,
-                'transitRatio'            => 0.0,
-                'poiDensity'              => 0.0,
-                'cohortPresenceRatio'     => 0.0,
-                'cohortMembers'           => [],
-                'baseLocation'            => null,
-                'baseAway'                => false,
-                'awayByDistance'          => false,
-                'firstGpsMedia'           => null,
-                'lastGpsMedia'            => null,
-                'timezoneIdentifierVotes' => [],
-                'isSynthetic'             => false,
-                'selectionContext'        => null,
-            ];
+            $summaries[$date] ??= $this->createDaySummary(
+                $date,
+                $timezoneName,
+                $offsetMinutes,
+                (int) $local->format('N'),
+                isSynthetic: false,
+            );
 
             $summary              = &$summaries[$date];
             $summary['members'][] = $media;
@@ -304,6 +260,19 @@ final readonly class InitializationStage implements DaySummaryStageInterface
         $timezone = new DateTimeZone($this->timezone);
         $weekday  = (int) (new DateTimeImmutable($date, $timezone))->format('N');
 
+        return $this->createDaySummary($date, $this->timezone, null, $weekday, isSynthetic: true);
+    }
+
+    /**
+     * @return DaySummary
+     */
+    private function createDaySummary(
+        string $date,
+        string $timezoneIdentifier,
+        ?int $offsetMinutes,
+        int $weekday,
+        bool $isSynthetic,
+    ): array {
         return [
             'date'                    => $date,
             'members'                 => [],
@@ -318,8 +287,8 @@ final readonly class InitializationStage implements DaySummaryStageInterface
             'hasHighSpeedTransit'     => false,
             'countryCodes'            => [],
             'timezoneOffsets'         => [],
-            'localTimezoneIdentifier' => $this->timezone,
-            'localTimezoneOffset'     => null,
+            'localTimezoneIdentifier' => $timezoneIdentifier,
+            'localTimezoneOffset'     => $offsetMinutes,
             'tourismHits'             => 0,
             'poiSamples'              => 0,
             'tourismRatio'            => 0.0,
@@ -351,7 +320,7 @@ final readonly class InitializationStage implements DaySummaryStageInterface
             'awayByDistance'          => false,
             'firstGpsMedia'           => null,
             'lastGpsMedia'            => null,
-            'isSynthetic'             => true,
+            'isSynthetic'             => $isSynthetic,
             'timezoneIdentifierVotes' => [],
             'selectionContext'        => null,
         ];

@@ -86,6 +86,10 @@ final class InitializationStageTest extends TestCase
 
         self::assertFalse($result['2024-01-01']['isSynthetic']);
         self::assertTrue($result['2024-01-02']['isSynthetic']);
+        self::assertSame(2, $result['2024-01-02']['weekday']);
+        self::assertSame([], $result['2024-01-02']['members']);
+        self::assertSame(0, $result['2024-01-02']['photoCount']);
+        self::assertSame(60, $result['2024-01-02']['localTimezoneOffset'], 'Empty days fall back to the home offset.');
         self::assertSame(1, $result['2024-01-01']['photoCount']);
         self::assertSame(1, $result['2024-01-03']['tourismHits']);
         self::assertSame(60, $result['2024-01-01']['localTimezoneOffset']);
