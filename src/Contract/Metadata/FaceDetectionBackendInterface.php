@@ -11,9 +11,8 @@ declare(strict_types=1);
 
 namespace MagicSunday\Memories\Contract\Metadata;
 
-use MagicSunday\Memories\Model\Metadata\FaceDetectionResult;
-
 use MagicSunday\Memories\Entity\Media;
+use MagicSunday\Memories\Model\Metadata\FaceDetectionResult;
 
 /**
  * Abstraction for face-detection backends (CLI, PHP extensions, …).
